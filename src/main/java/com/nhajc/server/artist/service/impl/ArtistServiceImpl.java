@@ -68,4 +68,67 @@ public class ArtistServiceImpl implements ArtistService {
         return new ArtistResponse(
                 views.artist(artist, actor), values.stream().map(release -> mapped.get(release.getId())).toList());
     }
+
+    @Override
+    public void update(
+            UUID actor,
+            UUID id,
+            ArtistRequest request,
+            MultipartFile file) {
+
+        users.require(actor);
+
+        // Không upload ảnh nếu Artist không tồn tại.
+        if (!artists.existsById(id)) {
+            throw missingArtist();
+        }
+
+        // Không gửi file thì key = null.
+        // Nếu có file, ImageStorage kiểm tra và upload ảnh mới.
+        String key = images.upload(
+                "avatars/artists/" + id + "/avatar",
+                images.fromMultipart(file));
+
+        transaction.executeWithoutResult(status -> {
+            var artist = artists.findLockedById(id)
+                    .orElseThrow(ArtistServiceImpl::missingArtist);
+
+            artist.updateName(request.name());
+
+            // Chỉ thay ảnh khi request có ảnh mới.
+            if (key != null) {
+                String oldKey = artist.getAvatarObjectKey();
+
+                artist.updateAvatarObject(key);
+
+                cleanup.enqueue(oldKey);
+                cleanup.completeUpload(key);
+            }
+
+            artists.flush();
+        });
+    }
+
+    @Override
+    public void deleteAvatar(UUID actor, UUID id) {
+        users.require(actor);
+
+        transaction.executeWithoutResult(status -> {
+            var artist = artists.findLockedById(id)
+                    .orElseThrow(ArtistServiceImpl::missingArtist);
+
+            String oldKey = artist.getAvatarObjectKey();
+
+            artist.updateAvatarObject(null);
+            cleanup.enqueue(oldKey);
+
+            artists.flush();
+        });
+    }
+
+    private static ResponseStatusException missingArtist() {
+        return new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Artist not found.");
+    }
 }

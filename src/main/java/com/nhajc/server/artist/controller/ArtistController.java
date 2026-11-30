@@ -41,4 +41,33 @@ public class ArtistController {
     public ArtistResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return artists.get(Actors.id(jwt), id);
     }
+
+    @PutMapping(
+            value = "/admin/artists/{id}",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(
+            @PathVariable UUID id,
+            @RequestPart("data") @Valid @NotNull ArtistRequest data,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest request) {
+
+        multipart.validateParts(request);
+
+        artists.update(
+                Actors.id(jwt),
+                id,
+                data,
+                file);
+    }
+
+    @DeleteMapping("/admin/artists/{id}/avatar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAvatar(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        artists.deleteAvatar(Actors.id(jwt), id);
+    }
 }

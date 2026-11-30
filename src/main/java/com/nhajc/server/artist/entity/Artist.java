@@ -28,4 +28,12 @@ public class Artist extends UuidEntity {
     public String getAvatarObjectKey() {
         return avatarObjectKey;
     }
+
+    public void updateName(String name) {
+        this.name = name;
+    }
+
+    public void updateAvatarObject(String key) {
+        this.avatarObjectKey = key;
+    }
 }
