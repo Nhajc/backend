@@ -10,6 +10,8 @@ import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.storage.ImageStorage;
 import com.nhajc.server.storage.ObjectStorageCleanup;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -124,6 +126,40 @@ public class ArtistServiceImpl implements ArtistService {
 
             artists.flush();
         });
+    }
+
+    @Override
+    public void delete(UUID actor, UUID id) {
+        users.require(actor);
+        try {
+            transaction.executeWithoutResult(status -> {
+                var artist = artists.findLockedById(id).orElseThrow(ArtistServiceImpl::missingArtist);
+                if (artists.hasReleaseCredits(id) || artists.hasSongCredits(id)) {
+                    throw artistInUse();
+                }
+                cleanup.enqueue(artist.getAvatarObjectKey());
+                // Follow links cascade in the database; catalog credits are protected by V12.
+                artists.delete(artist);
+                artists.flush();
+            });
+        } catch (DataIntegrityViolationException exception) {
+            // A concurrent request may attach a credit after the initial checks.
+            // Translate only the two restrictive artist foreign keys, after rollback.
+            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ConstraintViolationException violation
+                        && "23503".equals(violation.getSQLState())
+                        && ("release_artists_artist_id_fkey".equals(violation.getConstraintName())
+                                || "song_artists_artist_id_fkey".equals(violation.getConstraintName()))) {
+                    throw artistInUse();
+                }
+            }
+            throw exception;
+        }
+    }
+
+    private static ResponseStatusException artistInUse() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "Artist is used by a release or song. Remove or replace its credits before deleting it.");
     }
 
     private static ResponseStatusException missingArtist() {

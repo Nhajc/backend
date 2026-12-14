@@ -52,6 +52,15 @@ public class Song extends UuidEntity {
         return title;
     }
 
+    public void clearArtistCredits() {
+        artists.clear();
+    }
+
+    public void updateMetadata(String title, String description, List<Artist> artists) {
+        this.title = title;
+        setDetails(description, artists);
+    }
+
     public String getDescription() {
         return description;
     }

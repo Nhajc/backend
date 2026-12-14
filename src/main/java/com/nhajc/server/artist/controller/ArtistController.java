@@ -62,6 +62,12 @@ public class ArtistController {
                 file);
     }
 
+    @DeleteMapping("/admin/artists/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        artists.delete(Actors.id(jwt), id);
+    }
+
     @DeleteMapping("/admin/artists/{id}/avatar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAvatar(

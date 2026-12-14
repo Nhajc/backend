@@ -10,4 +10,10 @@ public interface GenreService {
     UUID create(GenreRequest request);
 
     PageResponse<GenreResponse> list(Pageable pageable);
+
+    PageResponse<GenreResponse> search(String query, Pageable pageable);
+
+    void update(UUID id, GenreRequest request);
+
+    void delete(UUID id);
 }

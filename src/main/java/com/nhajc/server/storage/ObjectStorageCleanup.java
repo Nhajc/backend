@@ -55,6 +55,10 @@ public class ObjectStorageCleanup {
         }
     }
 
+    public void expedite(String key) {
+        if (key != null) jobs.expedite(key, Instant.now());
+    }
+
     @Scheduled(fixedDelayString = "${storage.cleanup-delay-ms:30000}")
     public void deleteUnusedObjects() {
         var keys =

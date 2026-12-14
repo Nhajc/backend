@@ -37,6 +37,24 @@ public class ReleaseController {
         return new IdResponse(releases.create(data, file));
     }
 
+    @PutMapping(value = "/admin/releases/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(
+            @PathVariable UUID id,
+            @RequestPart("data") @Valid @NotNull ReleaseRequest data,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest request) {
+        multipart.validateParts(request);
+        releases.update(Actors.id(jwt), id, data, file);
+    }
+
+    @DeleteMapping("/admin/releases/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        releases.delete(Actors.id(jwt), id);
+    }
+
     @GetMapping("/releases/{id}")
     public ReleaseResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return releases.get(Actors.id(jwt), id);

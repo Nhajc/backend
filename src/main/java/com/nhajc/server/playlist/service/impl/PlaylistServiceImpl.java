@@ -93,7 +93,12 @@ public class PlaylistServiceImpl implements PlaylistService {
         String key = images.upload("covers/playlists/" + id + "/cover", images.fromMultipart(file));
         transaction.executeWithoutResult(status -> {
             var playlist = owned(actor, id);
+            if (request.revision() != null && request.revision() != playlist.getRevision()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Playlist changed. Reload before saving your edits.");
+            }
             playlist.update(request.title(), request.isPrivate());
+            playlist.bumpRevision();
             if (request.isPrivate()) saved.deleteOthers(id, actor);
             replaceSongs(playlist, request.songIds());
             if (key != null) {
@@ -125,6 +130,7 @@ public class PlaylistServiceImpl implements PlaylistService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Playlist can contain at most 1000 songs.");
         }
         entries.save(new PlaylistSong(playlist, song, entries.lastPosition(id) + 1));
+        playlist.bumpRevision();
     }
 
     private void replaceSongs(Playlist playlist, List<UUID> songIds) {
@@ -164,7 +170,9 @@ public class PlaylistServiceImpl implements PlaylistService {
         var mapped = views.songs(values.stream().map(entry -> entry.getId().getSongId()).toList(), actor);
         var summary = views.playlists(List.of(playlist.getId()), actor).get(playlist.getId());
         return new PlaylistResponse(
-                summary, values.stream().map(entry -> mapped.get(entry.getId().getSongId())).toList());
+                summary,
+                values.stream().map(entry -> mapped.get(entry.getId().getSongId())).toList(),
+                playlist.getRevision());
     }
 
     private static ResponseStatusException missing() {

@@ -56,4 +56,8 @@
 | | Create playlist (+) | #28 | Max 200 per user. Added to my library. Starts empty (`songIds` = []) |
 | SongMenu (⋮ on a song) | Favorite / unfavorite | #26, #27 | In every song list (release, playlist, search, Library Songs) |
 | | Add to playlist | #31 | In every song list and PlayerScreen. Lists my playlists (from the phone), plus "New playlist" (#28). Goes to the end. Adding it twice does nothing. Max 1000 songs |
-| HomeScreen | | | Not designed yet |
+| HomeScreen | Saved releases, playlists, followed artists, favorites | Library sync | Cached on phone; refresh syncs library |
+| Admin artist | Edit name/avatar, delete avatar or artist | Admin artist APIs | Artist deletion blocked while credited on releases/songs |
+| Admin release | Edit metadata/cover, delete release | Admin release APIs | Deletion removes songs and schedules media cleanup |
+| Admin song | Edit title/description/credits, delete song | Admin song APIs | Existing audio and track number preserved on edit |
+| Admin genre | Search, rename, delete | Admin genre APIs | Stable slug, unique name; deletion only unlinks genres |

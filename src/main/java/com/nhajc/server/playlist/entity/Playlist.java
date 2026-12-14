@@ -14,6 +14,17 @@ public class Playlist extends UuidEntity {
     @Column(name = "is_private", nullable = false)
     private boolean isPrivate;
 
+    @Column(nullable = false)
+    private long revision;
+
+    public long getRevision() {
+        return revision;
+    }
+
+    public void bumpRevision() {
+        revision++;
+    }
+
     @Column(name = "cover_object_key", columnDefinition = "text")
     private String coverObjectKey;
 

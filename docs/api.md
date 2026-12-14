@@ -9,6 +9,40 @@
 - Image responses: `avatarUrl` / `coverUrl` = presigned URL, used as given, or `null`. Valid 1 h; refetch the resource for a new one.
 
 ## 1. Endpoints
+Application maintenance additions:
+
+- `PUT /admin/releases/{releaseId}/songs/{songId}` accepts JSON `{title,description?,artistIds}`;
+  title 1–255 chars, description up to 4000, 1–20 unique artist IDs in credit order; returns 204.
+  It preserves audio, duration, release and track number. Foreign/missing song or artist returns 404.
+- `DELETE /admin/releases/{releaseId}/songs/{songId}` returns 204, removes related favorites,
+  playlist links, history and comments via foreign keys and queues all song audio for cleanup.
+  It preserves other songs, release cover and existing track numbers; use reorder to renumber tracks.
+- `GET /admin/genres?q=&page=0&size=20` browses/searches genre names. `PUT /admin/genres/{id}`
+  accepts `{name}` (1–100 chars, case-insensitive unique), keeps its stable slug, returns 204/404/409.
+  `DELETE /admin/genres/{id}` returns 204/404 and only removes the genre and release-genre links.
+- Playlist detail includes `revision`. Editing clients send it in multipart JSON alongside title,
+  isPrivate and the complete ordered songIds. Stale revisions return 409 before any change. Metadata,
+  cover/song-list updates and successful add-song increment revision under the playlist write lock.
+  Old clients omitting revision remain compatible; new editors must send their loaded revision.
+  Migration V13 adds the revision column. Image omission still preserves the playlist cover.
+
+Request diagnostics:
+
+- Every servlet request receives an `X-Request-ID` response header. A single incoming canonical UUID
+  (case-insensitive) is reused; missing, invalid or repeated IDs are replaced with a generated UUID.
+  The ID is available in SLF4J MDC as `requestId`, including downstream service logs on the request thread.
+- `ApiRequestLoggingFilter` runs before Security. Its `HTTP` completion event includes request ID,
+  method, path without query string, HTTP status and elapsed milliseconds. Levels: INFO for 1xx–3xx,
+  WARN for 4xx, ERROR for 5xx. Async requests log on completion rather than at their initial dispatch.
+- `ApiRequestLog` records handled failure reasons, including Security's 401/403. Validation logs field
+  names, not rejected values; malformed JSON/type errors use a generic reason. Server failures include
+  one stack trace per request. Normal HTTP responses and business-error response bodies remain unchanged.
+- The logging layer does not read request/response bodies, cookies, authorization headers or query strings.
+  Do not put credentials into paths or business error reasons; exception stack traces are server-side
+  diagnostics and must not be returned to clients. Redirect Location headers and signed MinIO URLs are not logged.
+- With Docker, view logs using `docker compose logs -f --tail=100 server` and search by the response's
+  `X-Request-ID`. Requests that fail to connect to the server have no backend request log.
+
 
 ### 1.1 Auth / user
 | # | Method | Path | Acc | Body | Returns | Notes |
@@ -25,6 +59,15 @@
 - Unexpected server failures return 500 with a generic `ProblemDetail`.
 
 ### 1.2 Admin
+
+Artist deletion (ADMIN only):
+
+- `DELETE /admin/artists/{id}` has no request body and returns 204. A missing artist returns 404;
+  an artist credited on any release or song returns 409. Remove or replace those credits first.
+  The artist's avatar is queued for asynchronous MinIO cleanup in the deletion transaction;
+  follow links cascade in the database. Releases, songs and their credits are not silently deleted.
+  Migration V12 makes the artist-side credit foreign keys restrictive, protecting concurrent requests.
+  This endpoint deletes the artist itself; `DELETE /admin/artists/{id}/avatar` only removes its avatar.
 
 Admin catalog lists:
 
@@ -57,6 +100,20 @@ Upload-and-review flow (ADMIN only; the Android UI uses this flow instead of dir
 - `DELETE /admin/releases/{id}/song-uploads/{uploadId}` discards only the actor's own uncommitted draft and returns 204; repeating it is harmless. Temporary media has cleanup reservations; discarding accelerates cleanup, and abandoned drafts/media expire automatically. Migration V11 creates the staging table and adds nullable `description` to songs; song summary responses include that description.
 
 ### 1.3 Catalog
+Admin release maintenance (ADMIN only):
+
+- `PUT /admin/releases/{id}` accepts multipart `data` (`ReleaseRequest`) and optional `file`, returns 204.
+  It replaces title, type, date, ordered release artist credits and genres. Omitting the file keeps the cover;
+  supplying a valid JPEG/PNG replaces it. Existing songs retain their own artist credits and track order.
+  Duplicate artist/genre IDs return 400; missing release/artist/genre returns 404. Changes use the same
+  release write lock as song publication/reordering. Replaced covers are queued for storage cleanup.
+- `DELETE /admin/releases/{id}` returns 204, or 404 if missing. It removes the release and, through existing
+  database foreign keys, its songs, saved links, playlist-song links, favorites, history, comments and staged
+  upload rows. Playlists, users, artists and genres themselves remain. Cover/audio cleanup jobs are committed
+  in the same transaction. Staged reservations are expedited; uploads still processing retain their existing
+  reservation-based cleanup. MinIO deletion is asynchronous and retried by the cleanup worker.
+- `GET /releases/{id}` additionally returns `genreIds: UUID[]` for populating an edit form (empty if none).
+
 | # | Method | Path | Acc | Body | Returns | Notes |
 |---|---|---|---|---|---|---|
 | 11 | GET | `/releases/{id}` | U | | `ReleaseResponse` | All songs, track number ascending |
