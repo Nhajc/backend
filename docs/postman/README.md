@@ -1,6 +1,6 @@
 # Nhajc API testing
 
-Import **Nhajc.postman_collection.json** and **Nhajc-local.postman_environment.json**, then select **Nhajc Local**. The collection covers authentication, profile, admin, catalog, playlists, library and comments in one workflow.
+Import **Nhajc.postman_collection.json** and **Nhajc-local.postman_environment.json**, then select **Nhajc Local**. The collection covers authentication, profile, admin, catalog, playlists, library, playback and comments in one workflow.
 
 ## Setup
 
