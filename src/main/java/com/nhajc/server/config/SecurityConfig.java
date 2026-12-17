@@ -4,8 +4,8 @@ import com.nhajc.server.auth.service.JwtService;
 import com.nhajc.server.common.logging.ApiRequestLog;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Base64;
 import javax.crypto.SecretKey;
@@ -113,7 +113,11 @@ public class SecurityConfig {
     }
 
     private static void writeProblem(
-            ObjectMapper mapper, HttpServletRequest request, HttpServletResponse response, HttpStatus status, String detail)
+            ObjectMapper mapper,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            HttpStatus status,
+            String detail)
             throws IOException {
         ApiRequestLog.failure(request, status, detail, null);
         response.setStatus(status.value());

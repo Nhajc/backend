@@ -23,12 +23,25 @@ public final class ApiRequestLog {
         String path = safe(request.getRequestURI());
         String type = failure == null ? "HttpRejection" : failure.getClass().getSimpleName();
         if (status.is5xxServerError()) {
-            log.error("API failure requestId={} method={} path={} status={} type={} reason={}",
-                    id, method, path, status.value(), type, safe(reason), failure);
+            log.error(
+                    "API failure requestId={} method={} path={} status={} type={} reason={}",
+                    id,
+                    method,
+                    path,
+                    status.value(),
+                    type,
+                    safe(reason),
+                    failure);
         } else {
             // Expected rejections and validation failures do not need stack traces or rejected values.
-            log.warn("API rejection requestId={} method={} path={} status={} type={} reason={}",
-                    id, method, path, status.value(), type, safe(reason));
+            log.warn(
+                    "API rejection requestId={} method={} path={} status={} type={} reason={}",
+                    id,
+                    method,
+                    path,
+                    status.value(),
+                    type,
+                    safe(reason));
         }
     }
 

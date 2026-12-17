@@ -2,8 +2,8 @@ package com.nhajc.server.common.logging;
 
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
-import jakarta.servlet.FilterChain;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,8 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiRequestLoggingFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(ApiRequestLoggingFilter.class);
-    private static final Pattern UUID_HEADER = Pattern.compile(
-            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    private static final Pattern UUID_HEADER =
+            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -39,9 +39,10 @@ public class ApiRequestLoggingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         var headers = Collections.list(request.getHeaders(ApiRequestLog.HEADER));
-        String id = headers.size() == 1 && UUID_HEADER.matcher(headers.getFirst()).matches()
-                ? UUID.fromString(headers.getFirst()).toString()
-                : UUID.randomUUID().toString();
+        String id =
+                headers.size() == 1 && UUID_HEADER.matcher(headers.getFirst()).matches()
+                        ? UUID.fromString(headers.getFirst()).toString()
+                        : UUID.randomUUID().toString();
         request.setAttribute(ApiRequestLog.REQUEST_ID, id);
         response.setHeader(ApiRequestLog.HEADER, id);
         long started = System.nanoTime();
@@ -58,31 +59,44 @@ public class ApiRequestLoggingFilter extends OncePerRequestFilter {
         } finally {
             try {
                 if (request.isAsyncStarted()) {
-                    var listener = new AsyncListener() {
-                        @Override
-                        public void onComplete(AsyncEvent event) {
-                            complete(request, response, id, started, completed, fallbackStatus.get());
-                        }
+                    var listener =
+                            new AsyncListener() {
+                                @Override
+                                public void onComplete(AsyncEvent event) {
+                                    complete(request, response, id, started, completed, fallbackStatus.get());
+                                }
 
-                        @Override
-                        public void onError(AsyncEvent event) {
-                            fallbackStatus.set(500);
-                            inContext(id, () -> ApiRequestLog.failure(request, HttpStatus.INTERNAL_SERVER_ERROR,
-                                    "Asynchronous request failed", event.getThrowable()));
-                        }
+                                @Override
+                                public void onError(AsyncEvent event) {
+                                    fallbackStatus.set(500);
+                                    inContext(
+                                            id,
+                                            () ->
+                                                    ApiRequestLog.failure(
+                                                            request,
+                                                            HttpStatus.INTERNAL_SERVER_ERROR,
+                                                            "Asynchronous request failed",
+                                                            event.getThrowable()));
+                                }
 
-                        @Override
-                        public void onTimeout(AsyncEvent event) {
-                            fallbackStatus.set(503);
-                            inContext(id, () -> ApiRequestLog.failure(request, HttpStatus.SERVICE_UNAVAILABLE,
-                                    "Asynchronous request timed out", null));
-                        }
+                                @Override
+                                public void onTimeout(AsyncEvent event) {
+                                    fallbackStatus.set(503);
+                                    inContext(
+                                            id,
+                                            () ->
+                                                    ApiRequestLog.failure(
+                                                            request,
+                                                            HttpStatus.SERVICE_UNAVAILABLE,
+                                                            "Asynchronous request timed out",
+                                                            null));
+                                }
 
-                        @Override
-                        public void onStartAsync(AsyncEvent event) {
-                            event.getAsyncContext().addListener(this);
-                        }
-                    };
+                                @Override
+                                public void onStartAsync(AsyncEvent event) {
+                                    event.getAsyncContext().addListener(this);
+                                }
+                            };
                     try {
                         request.getAsyncContext().addListener(listener);
                     } catch (IllegalStateException alreadyCompleted) {
@@ -97,18 +111,29 @@ public class ApiRequestLoggingFilter extends OncePerRequestFilter {
         }
     }
 
-    private static void complete(HttpServletRequest request, HttpServletResponse response, String id,
-            long started, AtomicBoolean completed, int fallbackStatus) {
+    private static void complete(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String id,
+            long started,
+            AtomicBoolean completed,
+            int fallbackStatus) {
         if (!completed.compareAndSet(false, true)) return;
-        inContext(id, () -> {
-            int status = response.getStatus();
-            if (status < 400 && fallbackStatus >= 400) status = fallbackStatus;
-            long durationMs = (System.nanoTime() - started) / 1_000_000;
-            var event = status >= 500 ? log.atError() : status >= 400 ? log.atWarn() : log.atInfo();
-            event.log("HTTP requestId={} method={} path={} status={} durationMs={}",
-                    id, ApiRequestLog.safe(request.getMethod()), ApiRequestLog.safe(request.getRequestURI()),
-                    status, durationMs);
-        });
+        inContext(
+                id,
+                () -> {
+                    int status = response.getStatus();
+                    if (status < 400 && fallbackStatus >= 400) status = fallbackStatus;
+                    long durationMs = (System.nanoTime() - started) / 1_000_000;
+                    var event = status >= 500 ? log.atError() : status >= 400 ? log.atWarn() : log.atInfo();
+                    event.log(
+                            "HTTP requestId={} method={} path={} status={} durationMs={}",
+                            id,
+                            ApiRequestLog.safe(request.getMethod()),
+                            ApiRequestLog.safe(request.getRequestURI()),
+                            status,
+                            durationMs);
+                });
     }
 
     private static void inContext(String id, Runnable operation) {
