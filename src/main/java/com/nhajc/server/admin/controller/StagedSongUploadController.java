@@ -3,7 +3,8 @@ package com.nhajc.server.admin.controller;
 import com.nhajc.server.admin.service.StagedSongUploadService;
 import com.nhajc.server.common.security.Actors;
 import com.nhajc.server.common.validation.MultipartRequests;
-import com.nhajc.server.song.dto.SaveUploadedSongsRequest;
+import com.nhajc.server.song.dto.SongUploadResponse;
+import com.nhajc.server.song.dto.SongUploadsRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -26,12 +27,12 @@ public class StagedSongUploadController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public StagedSongUploadService.UploadedSong upload(
+    public SongUploadResponse upload(
             @PathVariable UUID releaseId,
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest request) {
-        multipart.validateParts(request);
+        multipart.validateFileOnly(request);
         return uploads.upload(Actors.id(jwt), releaseId, file);
     }
 
@@ -39,14 +40,14 @@ public class StagedSongUploadController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void save(
             @PathVariable UUID releaseId,
-            @RequestBody @Valid SaveUploadedSongsRequest request,
+            @RequestBody @Valid SongUploadsRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         uploads.save(Actors.id(jwt), releaseId, request);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{uploadId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void discard(@PathVariable UUID releaseId, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        uploads.discard(Actors.id(jwt), releaseId, id);
+    public void discard(@PathVariable UUID releaseId, @PathVariable UUID uploadId, @AuthenticationPrincipal Jwt jwt) {
+        uploads.discard(Actors.id(jwt), releaseId, uploadId);
     }
 }

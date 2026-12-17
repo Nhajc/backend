@@ -15,8 +15,6 @@ public interface SongRepository extends JpaRepository<Song, UUID> {
     @Query("select s.release.id, count(s) from Song s where s.release.id in :ids group by s.release.id")
     java.util.List<Object[]> counts(@Param("ids") java.util.Collection<UUID> ids);
 
-    boolean existsByRelease_IdAndTrackNumber(UUID releaseId, int trackNumber);
-
     @Query("select a.objectKey from SongAudio a where a.song.release.id = :releaseId")
     java.util.List<String> findAudioKeysByReleaseId(@Param("releaseId") UUID releaseId);
 

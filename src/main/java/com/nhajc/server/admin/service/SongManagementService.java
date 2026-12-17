@@ -3,7 +3,7 @@ package com.nhajc.server.admin.service;
 import com.nhajc.server.artist.repository.ArtistRepository;
 import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.release.repository.ReleaseRepository;
-import com.nhajc.server.song.dto.UpdateSongRequest;
+import com.nhajc.server.song.dto.SongRequest;
 import com.nhajc.server.song.entity.Song;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.storage.ObjectStorageCleanup;
@@ -37,7 +37,7 @@ public class SongManagementService {
     }
 
     @Transactional
-    public void update(UUID actor, UUID releaseId, UUID songId, UpdateSongRequest request) {
+    public void update(UUID actor, UUID releaseId, UUID songId, SongRequest request) {
         users.require(actor);
         var song = lockedSong(releaseId, songId);
         if (new HashSet<>(request.artistIds()).size() != request.artistIds().size()) {

@@ -2,7 +2,8 @@ package com.nhajc.server.admin.service;
 
 import com.nhajc.server.artist.repository.ArtistRepository;
 import com.nhajc.server.release.repository.ReleaseRepository;
-import com.nhajc.server.song.dto.SaveUploadedSongsRequest;
+import com.nhajc.server.song.dto.SongUploadResponse;
+import com.nhajc.server.song.dto.SongUploadsRequest;
 import com.nhajc.server.song.entity.Song;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.song.service.impl.SongServiceImpl;
@@ -51,11 +52,8 @@ public class StagedSongUploadService {
         this.transaction = new TransactionTemplate(manager);
     }
 
-    public record UploadedSong(UUID id, int durationSeconds, Instant expiresAt) {}
-
-    public UploadedSong upload(UUID actor, UUID release, MultipartFile file) {
-        var result = new UploadedSong[1];
-        audio.prepare(
+    public SongUploadResponse upload(UUID actor, UUID release, MultipartFile file) {
+        return audio.prepare(
                 release,
                 file,
                 prepared -> {
@@ -77,10 +75,8 @@ public class StagedSongUploadService {
                                     prepared.keys().get("lossless"),
                                     prepared.coverKey(),
                                     java.sql.Timestamp.from(expires)));
-                    result[0] = new UploadedSong(prepared.id(), prepared.durationSeconds(), expires);
-                    return prepared.id();
+                    return new SongUploadResponse(prepared.id(), prepared.durationSeconds(), expires);
                 });
-        return result[0];
     }
 
     private record Staged(UUID id, int duration, Map<String, String> keys, String cover) {}
@@ -116,11 +112,11 @@ public class StagedSongUploadService {
     }
 
     @Transactional
-    public void save(UUID actor, UUID releaseId, SaveUploadedSongsRequest request) {
+    public void save(UUID actor, UUID releaseId, SongUploadsRequest request) {
         var release =
                 releases.findByIdForUpdate(releaseId)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Release not found."));
-        var ids = request.songs().stream().map(SaveUploadedSongsRequest.SongDetails::id).toList();
+        var ids = request.songs().stream().map(SongUploadsRequest.SongDetails::id).toList();
         if (new HashSet<>(ids).size() != ids.size()
                 || new HashSet<>(request.songIds()).size() != request.songIds().size()) throw badInput();
         var current = songs.findByRelease_IdOrderByTrackNumberAscIdAsc(releaseId);

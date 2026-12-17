@@ -4,7 +4,7 @@
 - `#n` = endpoint number in [api.md](api.md).
 - Bottom bar: Home, Search, Library, Admin (admins only).
 - Top left: my avatar (#5), or the default Material 3 account icon if none → SettingsScreen.
-- Multipart requests use `data` (application/json metadata) and `file` (image or audio). Image files are optional; the FLAC file is required. On PUT, omitting the image removes the avatar (#6) but keeps the playlist cover (#29).
+- Multipart metadata uses a JSON `data` part and an optional image in `file`. Staging audio (#10) sends one FLAC in `file`. On PUT, omitting the image removes the avatar (#6) but keeps the playlist cover (#29).
 - Search, library, genres and comments use page/size and return content/page/size/hasNext. Release songs, playlist songs and artist releases are complete arrays, ready for play, shuffle and reorder.
 - Images load from `avatarUrl` / `coverUrl`. Null → a default icon. After 1 h the URL expires: load the data again.
 
@@ -30,7 +30,9 @@
 | CreateArtistScreen | Create artist | #7 | Multipart data: JSON {name}; file: optional avatar |
 | CreateGenreScreen | Create genre | #8 | Name must be new |
 | CreateReleaseScreen | Create release | #9 | 1–20 artists (the app shows them in this order everywhere), 0–20 genres (from #14, paged: read content, load next page while hasNext), optional cover in file; data contains JSON metadata with artistIds/genreIds arrays |
-| | Upload its songs | #10 | One row per song: track number, title, FLAC. Sent after #9, max 2 at a time, each row shows waiting / uploading / done / failed (retry). FLAC 16-bit, ≤ 48 kHz, mono/stereo, ≤ 200 MB, ≤ 2 h. Track number once per release. Users see a song after encoding. No cover yet → the FLAC picture becomes it |
+| Admin song uploads | Prepare FLAC | #10 | Send one FLAC in `file`. Review shows the audio duration. |
+| | Review and publish | #37 | Edit draft metadata and save the full track order. |
+| | Discard a draft | #38 | Discard prepared audio before publishing. |
 | ReleaseScreen | Open | #11 | Cover, type, date, artists, all songs. Song rows show the track number, not the cover |
 | | Save / unsave | #26, #27 | |
 | PlaylistScreen | Open | #12 | Dedicated optional cover. Private: only the owner. Others get 404 |

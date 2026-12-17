@@ -5,7 +5,7 @@
 - Access: **P** public · **U** user · **A** admin.
 - List paging: zero-based `page=0`, `size=20` (1–100; comments default 10). Returns `{content, page, size, hasNext}` (`page` and `size` echo the requested pagination, including empty pages); `hasNext=true` means another page exists. Negative page, size outside 1–100 → 400. A page past the end returns `{content: [], page, size, hasNext: false}`. Each list defines a stable order; genre lists use case-insensitive name then ID. Enums are UPPERCASE.
 - JSON requests: send every field. `T?` = may be `null`; in multipart, `null` = leave the part out. `PUT` replaces the whole object.
-- All multipart requests contain `data` (required, Content-Type: application/json, the request object below) and `file` (binary). The file is optional for images and required for song upload. Images: JPEG/PNG ≤ 5 MiB. 400 invalid image, 413 too large, 503 storage unavailable. On PUT, omitting `file` removes the avatar (#6) but keeps the playlist cover (#29).
+- Multipart metadata requests contain `data` (required, Content-Type: application/json) and an optional binary `file`. Staging an audio draft uses one binary `file` part. Images: JPEG/PNG ≤ 5 MiB. 400 invalid image, 413 too large, 503 storage unavailable. On PUT, omitting `file` removes the avatar (#6) but keeps the playlist cover (#29).
 - Image responses: `avatarUrl` / `coverUrl` = presigned URL, used as given, or `null`. Valid 1 h; refetch the resource for a new one.
 
 ## 1. Endpoints
@@ -84,16 +84,16 @@ Admin catalog lists:
 | 7 | POST | `/admin/artists` | A | multipart `ArtistRequest` | 201 `{id}` | `name` ≤ 255 |
 | 8 | POST | `/admin/genres` | A | `GenreRequest` | 201 `{id}` | `name` ≤ 100; 409 if the genre exists |
 | 9 | POST | `/admin/releases` | A | multipart `ReleaseRequest` | 201 `{id}` | `artistIds` 1–20, in credit order; `genreIds` 0–20 |
-| 10 | POST | `/admin/releases/{id}/songs` | A | multipart `UploadSongRequest` | 201 `{id}` | Required client-provided `trackNumber` ≥ 1; missing/null/invalid → 400, already taken → 409; `title` ≤ 255; `file`: FLAC 16-bit, ≤ 48 kHz, mono/stereo, ≤ 200 MB, ≤ 7200 s; 429 when processing capacity is exceeded |
+| 10 | POST | `/admin/releases/{releaseId}/song-uploads` | A | multipart `file` only | 201 `SongUploadResponse { id: UUID, durationSeconds: int, expiresAt: Instant }` | Stages 16-bit FLAC, mono or stereo, up to 48 kHz, 200 MiB and 7200 seconds. Drafts expire after one hour. Returns 422 for unsupported encoding, 429 when both processing slots are busy, or 503 when processing is unavailable. |
+| 37 | PUT | `/admin/releases/{releaseId}/song-uploads` | A | `SongUploadsRequest { songs: [{ id: UUID, title, description: string?, artistIds: UUID[] }], songIds: UUID[] }` | 204 | Publishes the caller's drafts and applies the full existing and new track order in one transaction. Draft metadata follows `SongRequest` validation. Invalid or duplicate input returns 400, an unknown release or artist returns 404, and a stale set or unavailable draft returns 409. |
+| 38 | DELETE | `/admin/releases/{releaseId}/song-uploads/{uploadId}` | A | | 204 | Discards the caller's draft. Repeating the request is safe. |
 
 - Release metadata is JSON: `artistIds` and `genreIds` are UUID arrays; `releaseDate` is an ISO date (`yyyy-MM-dd`). Omit `genreIds` or use an empty array for none.
 - Names/titles are stripped before validation. Genre names are unique ignoring case. Release title ≤ 255; duplicate artist/genre IDs → 400; missing referenced IDs → 404. Creation returns `IdResponse(UUID id)`, serialized as `{ "id": "..." }`.
 - Artist/release images are normalized to at most 600 px; input is limited to 5 MiB and 40 million pixels. The optional `file` supplies the artist avatar or release cover.
-- Song upload is synchronous: 201 only after all four qualities are stored. Artists are inherited from the release. A server process supports two concurrent upload/processing requests; additional requests return 429 before processing. Clients should queue remaining files and hold each slot until the HTTP response arrives. Processing unavailable → 503; unencodable AAC profile → 422. FLAC embedded JPEG/PNG becomes the release cover only if no cover exists.
-- Direct song uploads require an explicit positive `trackNumber` from the client. The backend stores that exact number and checks for duplicates under a release row lock after processing; an occupied number returns 409. Missing/null/zero/negative numbers return 400 before processing. The backend does not infer an append position for this endpoint.
 - `PUT /admin/releases/{id}/songs/order` (ADMIN only) accepts JSON `{ "songIds": ["uuid", "uuid"] }` containing every current song ID in the desired order and returns 204. It assigns track numbers 1..N atomically under the same release lock as uploads. Null/duplicate IDs return 400, an incomplete/stale/foreign set returns 409, and a missing release returns 404. An empty list is valid only for an empty release. Migration V10 defers track-number uniqueness within the reorder transaction to support swaps without temporary invalid numbers.
 
-Upload-and-review flow (ADMIN only; the Android UI uses this flow instead of direct publication):
+Upload-and-review flow (ADMIN only):
 
 - `POST /admin/releases/{id}/song-uploads` with one multipart `file` prepares all four qualities using the shared two-slot processing limit. Returns 201 `{id,durationSeconds,expiresAt}`. It does not create a song, update release cover, or expose search/playback. A draft belongs to the authenticated actor and release and expires one hour after processing.
 - `PUT /admin/releases/{id}/song-uploads` accepts `{songs:[{id,title,description,artistIds}],songIds:[...]}`. `songs` contains the prepared uploads being published; titles are 1–255 characters, optional descriptions up to 4,000, and artist IDs 1–20 unique entries in credit order. `songIds` contains every existing and new song ID in the desired final order. Returns 204 after publishing metadata, media, artist credits and tracks 1..N in one transaction under the release lock. 400 invalid/duplicate metadata; 404 unknown release/artist; 409 expired/foreign/consumed drafts or a stale/incomplete song list. Failed validation publishes no part of the batch. Repeating a consumed batch returns 409 without creating duplicates.
@@ -162,7 +162,9 @@ CommentRequest          { content }
 ArtistRequest           { name }
 GenreRequest            { name }
 ReleaseRequest          { title, releaseType, releaseDate, artistIds: UUID[], genreIds?: UUID[] }
-UploadSongRequest       { trackNumber: positive integer, title }
+SongRequest             { title, description: string?, artistIds: UUID[] }
+SongUploadResponse      { id: UUID, durationSeconds: int, expiresAt: Instant }
+SongUploadsRequest      { songs: [{ id: UUID, title, description: string?, artistIds: UUID[] }], songIds: UUID[] }
 
 AuthResponse            { accessToken, refreshToken, user: UserResponse }
 UserResponse            { id, username, email, createdAt, role: USER|ADMIN, avatarUrl: string? }

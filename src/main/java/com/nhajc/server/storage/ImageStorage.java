@@ -9,14 +9,17 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class ImageStorage {
-    private static final int MAX_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_BYTES = Math.toIntExact(DataSize.ofMegabytes(5).toBytes());
     private final ObjectStorageService storage;
     private final ObjectStorageCleanup cleanup;
 
@@ -25,7 +28,7 @@ public class ImageStorage {
         this.cleanup = cleanup;
     }
 
-    public record Image(byte[] bytes, String contentType) {}
+    public record Image(byte[] bytes, MediaType contentType) {}
 
     public Image fromMultipart(MultipartFile file) {
         if (file == null) return null;
@@ -46,13 +49,13 @@ public class ImageStorage {
             ImageReader reader = readers.next();
             try {
                 String format = reader.getFormatName().toLowerCase(Locale.ROOT);
-                String mime =
+                MediaType contentType =
                         switch (format) {
-                            case "png" -> "image/png";
-                            case "jpeg" -> "image/jpeg";
+                            case "png" -> MediaType.IMAGE_PNG;
+                            case "jpeg" -> MediaType.IMAGE_JPEG;
                             default -> throw invalid();
                         };
-                if (expectedMime != null && !mime.equals(expectedMime)) throw invalid();
+                if (expectedMime != null && !contentType.toString().equals(expectedMime)) throw invalid();
                 reader.setInput(input, true, true);
                 int width = reader.getWidth(0), height = reader.getHeight(0);
                 if (width <= 0 || height <= 0 || (long) width * height > 40_000_000) throw invalid();
@@ -76,7 +79,7 @@ public class ImageStorage {
                 }
                 var encoded = new ByteArrayOutputStream();
                 if (!ImageIO.write(output, format, encoded)) throw invalid();
-                return new Image(encoded.toByteArray(), mime);
+                return new Image(encoded.toByteArray(), contentType);
             } finally {
                 reader.dispose();
             }
@@ -91,10 +94,11 @@ public class ImageStorage {
 
     public String upload(String prefix, Image image, java.time.Duration gracePeriod) {
         if (image == null) return null;
-        String key = prefix + "." + UUID.randomUUID() + (image.contentType().equals("image/png") ? ".png" : ".jpg");
+        String key =
+                prefix + "." + UUID.randomUUID() + (MediaType.IMAGE_PNG.equals(image.contentType()) ? ".png" : ".jpg");
         if (gracePeriod == null) cleanup.reserveUpload(key);
         else cleanup.reserveUpload(key, gracePeriod);
-        storage.upload(key, image.bytes(), image.contentType());
+        storage.upload(key, new ByteArrayResource(image.bytes()), image.contentType());
         return key;
     }
 

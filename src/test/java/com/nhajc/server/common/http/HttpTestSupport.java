@@ -5,6 +5,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.nhajc.server.admin.controller.StagedSongUploadController;
+import com.nhajc.server.admin.service.StagedSongUploadService;
 import com.nhajc.server.artist.controller.ArtistController;
 import com.nhajc.server.artist.service.ArtistService;
 import com.nhajc.server.common.exception.ApiExceptionHandler;
@@ -52,13 +54,15 @@ public abstract class HttpTestSupport {
 
     @Autowired protected SongService songs;
 
+    @Autowired protected StagedSongUploadService uploads;
+
     @Autowired protected com.nhajc.server.playlist.service.PlaylistService playlists;
 
     protected MockMvc mvc;
 
     @BeforeEach
     protected void setUp() {
-        reset(genres, artists, releases, songs, playlists);
+        reset(genres, artists, releases, songs, playlists, uploads);
         mvc =
                 MockMvcBuilders.webAppContextSetup(context)
                         .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
@@ -92,6 +96,7 @@ public abstract class HttpTestSupport {
     @Import({
         SecurityConfig.class,
         GenreController.class,
+        StagedSongUploadController.class,
         ArtistController.class,
         ReleaseController.class,
         SongController.class,
@@ -123,6 +128,11 @@ public abstract class HttpTestSupport {
         @Bean
         com.nhajc.server.playlist.service.PlaylistService playlists() {
             return mock(com.nhajc.server.playlist.service.PlaylistService.class);
+        }
+
+        @Bean
+        StagedSongUploadService uploads() {
+            return mock(StagedSongUploadService.class);
         }
 
         @Bean

@@ -2,7 +2,7 @@ package com.nhajc.server.admin.controller;
 
 import com.nhajc.server.admin.service.SongManagementService;
 import com.nhajc.server.common.security.Actors;
-import com.nhajc.server.song.dto.UpdateSongRequest;
+import com.nhajc.server.song.dto.SongRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -24,7 +24,7 @@ public class SongManagementController {
     public void update(
             @PathVariable UUID releaseId,
             @PathVariable UUID songId,
-            @Valid @RequestBody UpdateSongRequest request,
+            @Valid @RequestBody SongRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         songs.update(Actors.id(jwt), releaseId, songId, request);
     }

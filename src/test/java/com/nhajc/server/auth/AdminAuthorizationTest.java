@@ -26,10 +26,10 @@ class AdminAuthorizationTest extends HttpTestSupport {
                     .andExpect(status().isForbidden());
         }
         mvc.perform(
-                        multipart("/api/v1/admin/releases/" + UUID.randomUUID() + "/songs")
+                        multipart("/api/v1/admin/releases/" + UUID.randomUUID() + "/song-uploads")
                                 .file(new MockMultipartFile("file", new byte[] {1}))
                                 .header("Authorization", "Bearer " + token("USER")))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(genres, artists, releases, songs);
+        verifyNoInteractions(genres, artists, releases, uploads);
     }
 }

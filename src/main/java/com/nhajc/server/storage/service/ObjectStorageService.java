@@ -1,9 +1,10 @@
 package com.nhajc.server.storage.service;
 
-public interface ObjectStorageService {
-    void upload(String key, byte[] data, String contentType);
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 
-    void upload(String key, java.nio.file.Path file, String contentType);
+public interface ObjectStorageService {
+    void upload(String key, Resource source, MediaType contentType);
 
     String getPresignedUrl(String key);
 
