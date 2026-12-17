@@ -4,10 +4,7 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "user_followed_artists")
-@AttributeOverrides({
-    @AttributeOverride(name = "id.itemId", column = @Column(name = "artist_id")),
-    @AttributeOverride(name = "activityAt", column = @Column(name = "followed_at", nullable = false))
-})
+@AttributeOverride(name = "id.itemId", column = @Column(name = "artist_id"))
 public class FollowedArtist extends LibraryEntry {
     protected FollowedArtist() {}
 

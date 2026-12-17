@@ -11,6 +11,9 @@ public abstract class LibraryEntry implements Persistable<LibraryId> {
     @Column(name = "last_activity_at", nullable = false)
     private Instant activityAt;
 
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
     @Transient private boolean newEntity = true;
 
     protected LibraryEntry() {}
@@ -18,6 +21,7 @@ public abstract class LibraryEntry implements Persistable<LibraryId> {
     protected LibraryEntry(LibraryId id) {
         this.id = id;
         touch();
+        createdAt = activityAt;
     }
 
     @Override

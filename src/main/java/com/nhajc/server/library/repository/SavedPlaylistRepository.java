@@ -11,8 +11,13 @@ public interface SavedPlaylistRepository extends LibraryEntryRepository<SavedPla
     @Query(
             value =
                     """
-                    INSERT INTO user_saved_playlists (user_id, playlist_id, last_activity_at)
-                    VALUES (:user, :item, CURRENT_TIMESTAMP)
+                    INSERT INTO user_saved_playlists (user_id, playlist_id, created_at, last_activity_at)
+                    SELECT :user, id, saved_at, saved_at
+                    FROM playlists
+                    CROSS JOIN LATERAL (
+                        SELECT GREATEST(clock_timestamp(), updated_at + interval '1 millisecond') AS saved_at
+                    ) t
+                    WHERE id = :item
                     ON CONFLICT (user_id, playlist_id) DO NOTHING
                     """,
             nativeQuery = true)

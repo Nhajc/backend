@@ -5,6 +5,7 @@ import com.nhajc.server.artist.dto.ArtistResponse;
 import com.nhajc.server.artist.entity.Artist;
 import com.nhajc.server.artist.repository.ArtistRepository;
 import com.nhajc.server.artist.service.ArtistService;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.service.*;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.storage.ImageStorage;
@@ -15,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,6 +32,8 @@ public class ArtistServiceImpl implements ArtistService {
     private final UserAccess users;
     private final MediaViews views;
 
+    private final MediaTimestampRepository timestamps;
+
     public ArtistServiceImpl(
             ArtistRepository artists,
             ImageStorage images,
@@ -37,7 +41,9 @@ public class ArtistServiceImpl implements ArtistService {
             PlatformTransactionManager manager,
             ReleaseRepository releases,
             UserAccess users,
-            MediaViews views) {
+            MediaViews views,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.artists = artists;
         this.images = images;
         this.cleanup = cleanup;
@@ -59,7 +65,7 @@ public class ArtistServiceImpl implements ArtistService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ArtistResponse get(UUID actor, UUID id) {
         users.require(actor);
         var artist =
@@ -72,11 +78,7 @@ public class ArtistServiceImpl implements ArtistService {
     }
 
     @Override
-    public void update(
-            UUID actor,
-            UUID id,
-            ArtistRequest request,
-            MultipartFile file) {
+    public void update(UUID actor, UUID id, ArtistRequest request, MultipartFile file) {
 
         users.require(actor);
 
@@ -87,14 +89,12 @@ public class ArtistServiceImpl implements ArtistService {
 
         // Không gửi file thì key = null.
         // Nếu có file, ImageStorage kiểm tra và upload ảnh mới.
-        String key = images.upload(
-                "avatars/artists/" + id + "/avatar",
-                images.fromMultipart(file));
+        String key = images.upload("avatars/artists/" + id + "/avatar", images.fromMultipart(file));
 
         transaction.executeWithoutResult(status -> {
-            var artist = artists.findLockedById(id)
-                    .orElseThrow(ArtistServiceImpl::missingArtist);
+            var artist = artists.findLockedById(id).orElseThrow(ArtistServiceImpl::missingArtist);
 
+            if (key == null && artist.getName().equals(request.name())) return;
             artist.updateName(request.name());
 
             // Chỉ thay ảnh khi request có ảnh mới.
@@ -108,23 +108,7 @@ public class ArtistServiceImpl implements ArtistService {
             }
 
             artists.flush();
-        });
-    }
-
-    @Override
-    public void deleteAvatar(UUID actor, UUID id) {
-        users.require(actor);
-
-        transaction.executeWithoutResult(status -> {
-            var artist = artists.findLockedById(id)
-                    .orElseThrow(ArtistServiceImpl::missingArtist);
-
-            String oldKey = artist.getAvatarObjectKey();
-
-            artist.updateAvatarObject(null);
-            cleanup.enqueue(oldKey);
-
-            artists.flush();
+            timestamps.artistProfileChanged(id);
         });
     }
 
@@ -158,13 +142,12 @@ public class ArtistServiceImpl implements ArtistService {
     }
 
     private static ResponseStatusException artistInUse() {
-        return new ResponseStatusException(HttpStatus.CONFLICT,
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
                 "Artist is used by a release or song. Remove or replace its credits before deleting it.");
     }
 
     private static ResponseStatusException missingArtist() {
-        return new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Artist not found.");
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist not found.");
     }
 }

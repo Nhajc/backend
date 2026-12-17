@@ -12,7 +12,5 @@ public interface ArtistService {
 
     void update(UUID actor, UUID id, ArtistRequest request, MultipartFile file);
 
-    void deleteAvatar(UUID actor, UUID id);
-
     void delete(UUID actor, UUID id);
 }

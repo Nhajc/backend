@@ -1,7 +1,7 @@
 package com.nhajc.server.playlist.service.impl;
 
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.service.*;
-import com.nhajc.server.library.entity.*;
 import com.nhajc.server.library.repository.SavedPlaylistRepository;
 import com.nhajc.server.playlist.dto.*;
 import com.nhajc.server.playlist.entity.*;
@@ -16,6 +16,7 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +34,8 @@ public class PlaylistServiceImpl implements PlaylistService {
     private final ObjectStorageCleanup cleanup;
     private final TransactionTemplate transaction;
 
+    private final MediaTimestampRepository timestamps;
+
     public PlaylistServiceImpl(
             PlaylistRepository playlists,
             PlaylistSongRepository entries,
@@ -42,7 +45,9 @@ public class PlaylistServiceImpl implements PlaylistService {
             MediaViews views,
             ImageStorage images,
             ObjectStorageCleanup cleanup,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.playlists = playlists;
         this.entries = entries;
         this.songs = songs;
@@ -55,17 +60,16 @@ public class PlaylistServiceImpl implements PlaylistService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PlaylistResponse get(UUID actor, UUID id) {
         users.require(actor);
         Playlist playlist = playlists.findById(id).orElseThrow(PlaylistServiceImpl::missing);
         if (playlist.isPrivate() && !playlist.getOwner().getId().equals(actor)) throw missing();
-        saved.touch(actor, id, Instant.now());
-        return response(actor, playlist);
+        return response(actor, id);
     }
 
     @Override
-    public PlaylistResponse create(UUID actor, PlaylistRequest request, MultipartFile file) {
+    public PlaylistSummaryResponse create(UUID actor, PlaylistRequest request, MultipartFile file) {
         users.require(actor);
         requireUnique(request.songIds());
         UUID id = UUID.randomUUID();
@@ -78,43 +82,62 @@ public class PlaylistServiceImpl implements PlaylistService {
             var playlist = new Playlist(id, request.title(), request.isPrivate(), owner);
             playlist.setCoverObjectKey(key);
             playlists.saveAndFlush(playlist);
-            saved.saveAndFlush(new SavedPlaylist(new LibraryId(actor, id)));
+            saved.insertIfAbsent(actor, id);
             replaceSongs(playlist, request.songIds());
             cleanup.completeUpload(key);
-            return response(actor, playlist);
+            entries.flush();
+            return summary(actor, playlist, request.songIds().size());
         });
     }
 
     @Override
-    public void update(UUID actor, UUID id, PlaylistRequest request, MultipartFile file) {
+    public PlaylistSummaryResponse update(UUID actor, UUID id, PlaylistRequest request, MultipartFile file) {
         users.require(actor);
+        if (request.updatedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "updatedAt is required.");
+        }
         requireUnique(request.songIds());
         transaction.executeWithoutResult(status -> requireOwner(actor, playlists.findById(id)));
         String key = images.upload("covers/playlists/" + id + "/cover", images.fromMultipart(file));
-        transaction.executeWithoutResult(status -> {
+        return transaction.execute(status -> {
             var playlist = owned(actor, id);
-            if (request.revision() != null && request.revision() != playlist.getRevision()) {
+            var createdAt = saved.createdIds(actor, List.of(id)).get(id);
+            if (!request.updatedAt().equals(MediaViews.effectiveUpdatedAt(playlist.getUpdatedAt(), createdAt))) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT, "Playlist changed. Reload before saving your edits.");
             }
-            playlist.update(request.title(), request.isPrivate());
-            playlist.bumpRevision();
-            if (request.isPrivate()) saved.deleteOthers(id, actor);
-            replaceSongs(playlist, request.songIds());
+            var replaced = !entries.songIds(id).equals(request.songIds());
+            var changed =
+                    replaced
+                            || key != null
+                            || !playlist.getTitle().equals(request.title())
+                            || playlist.isPrivate() != request.isPrivate();
+            if (changed) {
+                if (request.isPrivate() && !playlist.isPrivate()) saved.deleteOthers(id, actor);
+                playlist.update(request.title(), request.isPrivate());
+                if (replaced) replaceSongs(playlist, request.songIds());
+            }
             if (key != null) {
                 cleanup.enqueue(playlist.getCoverObjectKey());
                 playlist.setCoverObjectKey(key);
                 cleanup.completeUpload(key);
             }
+            if (changed) saved.touch(actor, id, Instant.now());
+            entries.flush();
+            if (changed) timestamps.playlists(List.of(id));
+            return summary(actor, playlist, request.songIds().size());
         });
     }
 
     @Override
     @Transactional
-    public void delete(UUID actor, UUID id) {
-        var playlist = owned(actor, id);
+    public boolean deleteIfOwned(UUID actor, UUID id) {
+        var found = playlists.findLockedById(id);
+        if (found.isEmpty() || !found.get().getOwner().getId().equals(actor)) return false;
+        var playlist = found.get();
         cleanup.enqueue(playlist.getCoverObjectKey());
         playlists.delete(playlist);
+        return true;
     }
 
     @Override
@@ -130,14 +153,19 @@ public class PlaylistServiceImpl implements PlaylistService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Playlist can contain at most 1000 songs.");
         }
         entries.save(new PlaylistSong(playlist, song, entries.lastPosition(id) + 1));
-        playlist.bumpRevision();
+        saved.touch(actor, id, Instant.now());
+        entries.flush();
+        timestamps.playlists(List.of(id));
     }
 
     private void replaceSongs(Playlist playlist, List<UUID> songIds) {
         var byId = new HashMap<UUID, Song>();
         songs.findAllById(songIds).forEach(song -> byId.put(song.getId(), song));
         if (byId.size() != songIds.size()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found.");
+            var missing = songIds.stream().filter(id -> !byId.containsKey(id)).toList();
+            var error = new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found.");
+            error.getBody().setProperty("songIds", missing);
+            throw error;
         }
         entries.deleteByPlaylist(playlist.getId());
         for (int position = 0; position < songIds.size(); position++) {
@@ -165,14 +193,21 @@ public class PlaylistServiceImpl implements PlaylistService {
         return playlist;
     }
 
-    private PlaylistResponse response(UUID actor, Playlist playlist) {
-        var values = entries.findById_PlaylistIdOrderByPositionAsc(playlist.getId());
-        var mapped = views.songs(values.stream().map(entry -> entry.getId().getSongId()).toList(), actor);
-        var summary = views.playlists(List.of(playlist.getId()), actor).get(playlist.getId());
+    private PlaylistResponse response(UUID actor, UUID id) {
+        var ids = entries.songIds(id);
+        var mapped = views.songs(ids, actor);
         return new PlaylistResponse(
-                summary,
-                values.stream().map(entry -> mapped.get(entry.getId().getSongId())).toList(),
-                playlist.getRevision());
+                views.playlists(List.of(id), actor).get(id), ids.stream().map(mapped::get).toList());
+    }
+
+    private PlaylistSummaryResponse summary(UUID actor, Playlist playlist, long count) {
+        UUID id = playlist.getId();
+        return views.playlist(
+                playlist,
+                count,
+                saved.savedIds(actor, List.of(id)).get(id),
+                playlists.currentUpdatedAt(id),
+                saved.createdIds(actor, List.of(id)).get(id));
     }
 
     private static ResponseStatusException missing() {

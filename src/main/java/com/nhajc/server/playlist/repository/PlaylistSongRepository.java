@@ -9,7 +9,8 @@ import org.springframework.data.repository.query.Param;
 public interface PlaylistSongRepository extends JpaRepository<PlaylistSong, PlaylistSongId> {
     long countById_PlaylistId(UUID id);
 
-    List<PlaylistSong> findById_PlaylistIdOrderByPositionAsc(UUID id);
+    @Query("select p.id.songId from PlaylistSong p where p.id.playlistId = :id order by p.position")
+    List<UUID> songIds(@Param("id") UUID id);
 
     @Query("select coalesce(max(p.position),-1) from PlaylistSong p where p.id.playlistId=:id")
     int lastPosition(@Param("id") UUID id);

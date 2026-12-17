@@ -16,6 +16,8 @@ import com.nhajc.server.genre.controller.GenreController;
 import com.nhajc.server.genre.service.GenreService;
 import com.nhajc.server.release.controller.ReleaseController;
 import com.nhajc.server.release.service.ReleaseService;
+import com.nhajc.server.search.controller.SearchController;
+import com.nhajc.server.search.service.SearchService;
 import com.nhajc.server.song.controller.SongController;
 import com.nhajc.server.song.service.SongService;
 import jakarta.servlet.Filter;
@@ -54,6 +56,8 @@ public abstract class HttpTestSupport {
 
     @Autowired protected SongService songs;
 
+    @Autowired protected SearchService search;
+
     @Autowired protected StagedSongUploadService uploads;
 
     @Autowired protected com.nhajc.server.playlist.service.PlaylistService playlists;
@@ -62,7 +66,7 @@ public abstract class HttpTestSupport {
 
     @BeforeEach
     protected void setUp() {
-        reset(genres, artists, releases, songs, playlists, uploads);
+        reset(genres, artists, releases, songs, playlists, search, uploads);
         mvc =
                 MockMvcBuilders.webAppContextSetup(context)
                         .addFilters(context.getBean("springSecurityFilterChain", Filter.class))
@@ -96,6 +100,7 @@ public abstract class HttpTestSupport {
     @Import({
         SecurityConfig.class,
         GenreController.class,
+        SearchController.class,
         StagedSongUploadController.class,
         ArtistController.class,
         ReleaseController.class,
@@ -128,6 +133,11 @@ public abstract class HttpTestSupport {
         @Bean
         com.nhajc.server.playlist.service.PlaylistService playlists() {
             return mock(com.nhajc.server.playlist.service.PlaylistService.class);
+        }
+
+        @Bean
+        SearchService search() {
+            return mock(SearchService.class);
         }
 
         @Bean

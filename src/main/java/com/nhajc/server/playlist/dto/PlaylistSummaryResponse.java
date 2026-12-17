@@ -11,4 +11,6 @@ public record PlaylistSummaryResponse(
         boolean isPrivate,
         UserSummaryResponse owner,
         long songCount,
-        Instant lastActivityAt) {}
+        Instant lastActivityAt,
+        Instant updatedAt,
+        Instant savedAt) {}

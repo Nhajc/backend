@@ -1,10 +1,11 @@
 package com.nhajc.server.genre;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.nhajc.server.common.pagination.PageRequests;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.genre.entity.Genre;
 import com.nhajc.server.genre.repository.GenreRepository;
 import com.nhajc.server.genre.service.impl.GenreServiceImpl;
@@ -19,12 +20,13 @@ class GenrePaginationTest {
     @Test
     void extraRowMarksNextPageButIsNotReturned() {
         var repository = mock(GenreRepository.class);
-        var service = new GenreServiceImpl(repository);
+        var service = new GenreServiceImpl(repository, mock(MediaTimestampRepository.class));
         Genre first = new Genre(UUID.randomUUID(), "Jazz", "jazz");
-        when(repository.findPage(any())).thenReturn(new SliceImpl<>(List.of(first), PageRequest.of(0, 1), true));
+        when(repository.findByNameContainingIgnoreCase(eq(""), any()))
+                .thenReturn(new SliceImpl<>(List.of(first), PageRequest.of(0, 1), true));
 
-        var response = service.list(PageRequest.of(0, 1));
-        assertThat(response.content())
+        var response = service.search(null, PageRequest.of(0, 1));
+        assertThat(response.getContent())
                 .singleElement()
                 .satisfies(genre -> assertThat(genre.id()).isEqualTo(first.getId()));
         assertThat(response.hasNext()).isTrue();
@@ -33,15 +35,15 @@ class GenrePaginationTest {
     @Test
     void fullLastPageAndEmptyPageDoNotHaveNext() {
         var repository = mock(GenreRepository.class);
-        var service = new GenreServiceImpl(repository);
-        when(repository.findPage(any()))
+        var service = new GenreServiceImpl(repository, mock(MediaTimestampRepository.class));
+        when(repository.findByNameContainingIgnoreCase(eq(""), any()))
                 .thenReturn(
                         new SliceImpl<>(
                                 List.of(new Genre(UUID.randomUUID(), "Pop", "pop")), PageRequest.of(0, 1), false),
                         new SliceImpl<>(List.of(), PageRequest.of(100, 1), false));
-        assertThat(service.list(PageRequest.of(0, 1)).hasNext()).isFalse();
-        var beyond = service.list(PageRequest.of(100, 1));
-        assertThat(beyond.content()).isEmpty();
+        assertThat(service.search(null, PageRequest.of(0, 1)).hasNext()).isFalse();
+        var beyond = service.search(null, PageRequest.of(100, 1));
+        assertThat(beyond.getContent()).isEmpty();
         assertThat(beyond.hasNext()).isFalse();
     }
 
@@ -52,7 +54,6 @@ class GenrePaginationTest {
                         ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode().value()).isEqualTo(400));
         var repository = mock(GenreRepository.class);
-        var service = new GenreServiceImpl(repository);
         assertThatThrownBy(() -> PageRequests.of(0, 101))
                 .isInstanceOfSatisfying(
                         ResponseStatusException.class,

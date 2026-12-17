@@ -10,9 +10,6 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 public interface GenreRepository extends JpaRepository<Genre, UUID> {
-    @Query("select g from Genre g order by lower(g.name), g.id")
-    Slice<Genre> findPage(Pageable pageable);
-
     Slice<Genre> findByNameContainingIgnoreCase(String name, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

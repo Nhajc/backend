@@ -42,9 +42,7 @@ public class ArtistController {
         return artists.get(Actors.id(jwt), id);
     }
 
-    @PutMapping(
-            value = "/admin/artists/{id}",
-            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(value = "/admin/artists/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(
             @PathVariable UUID id,
@@ -55,25 +53,12 @@ public class ArtistController {
 
         multipart.validateParts(request);
 
-        artists.update(
-                Actors.id(jwt),
-                id,
-                data,
-                file);
+        artists.update(Actors.id(jwt), id, data, file);
     }
 
     @DeleteMapping("/admin/artists/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         artists.delete(Actors.id(jwt), id);
-    }
-
-    @DeleteMapping("/admin/artists/{id}/avatar")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteAvatar(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        artists.deleteAvatar(Actors.id(jwt), id);
     }
 }

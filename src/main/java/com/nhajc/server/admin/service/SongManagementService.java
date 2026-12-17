@@ -1,6 +1,7 @@
 package com.nhajc.server.admin.service;
 
 import com.nhajc.server.artist.repository.ArtistRepository;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.dto.SongRequest;
@@ -23,12 +24,16 @@ public class SongManagementService {
     private final ObjectStorageCleanup cleanup;
     private final UserAccess users;
 
+    private final MediaTimestampRepository timestamps;
+
     public SongManagementService(
             ReleaseRepository releases,
             SongRepository songs,
             ArtistRepository artists,
             ObjectStorageCleanup cleanup,
-            UserAccess users) {
+            UserAccess users,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.releases = releases;
         this.songs = songs;
         this.artists = artists;
@@ -47,11 +52,18 @@ public class SongManagementService {
         if (byId.size() != request.artistIds().size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Artist not found.");
         }
+        if (song.getTitle().equals(request.title())
+                && java.util.Objects.equals(song.getDescription(), request.description())
+                && song.getArtists().stream().map(a -> a.getId()).toList().equals(request.artistIds())) return;
         song.clearArtistCredits();
         songs.flush();
         song.updateMetadata(
                 request.title(), request.description(), request.artistIds().stream().map(byId::get).toList());
         songs.flush();
+        var ids = java.util.List.of(songId);
+        timestamps.songs(ids);
+        timestamps.releases(java.util.List.of(releaseId));
+        timestamps.playlists(timestamps.playlistsWithSongs(ids));
     }
 
     @Transactional
@@ -59,8 +71,12 @@ public class SongManagementService {
         users.require(actor);
         var song = lockedSong(releaseId, songId);
         song.getAudio().forEach(audio -> cleanup.enqueue(audio.getObjectKey()));
+        var playlists = timestamps.playlistsWithSongs(java.util.List.of(songId));
         songs.delete(song);
         songs.flush();
+        timestamps.releases(java.util.List.of(releaseId));
+        timestamps.playlists(playlists);
+        timestamps.artists(timestamps.artistsOnRelease(releaseId));
     }
 
     private Song lockedSong(UUID releaseId, UUID songId) {

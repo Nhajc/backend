@@ -4,7 +4,6 @@ import com.nhajc.server.comment.dto.*;
 import com.nhajc.server.comment.entity.Comment;
 import com.nhajc.server.comment.repository.CommentRepository;
 import com.nhajc.server.comment.service.CommentService;
-import com.nhajc.server.common.dto.PageResponse;
 import com.nhajc.server.common.service.MediaViews;
 import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.song.repository.SongRepository;
@@ -12,6 +11,7 @@ import com.nhajc.server.user.repository.UserRepository;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,24 +40,24 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CommentResponse> list(UUID actor, UUID song, Pageable pageable) {
+    public Slice<CommentResponse> list(UUID actor, UUID song, Pageable pageable) {
         var page = pageable;
         access.require(actor);
         requireSong(song);
         var slice = comments.findBySongIdAndParentIdIsNullOrderByCommentedAtDescIdDesc(song, page);
         var mapped = responses(slice.getContent());
-        return PageResponse.from(slice, comment -> mapped.get(comment.getId()));
+        return slice.map(comment -> mapped.get(comment.getId()));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CommentResponse> replies(UUID actor, UUID parent, Pageable pageable) {
+    public Slice<CommentResponse> replies(UUID actor, UUID parent, Pageable pageable) {
         var page = pageable;
         access.require(actor);
         requireTopLevel(comments.findById(parent).orElseThrow(CommentServiceImpl::missing));
         var slice = comments.findByParentIdOrderByCommentedAtAscIdAsc(parent, page);
         var mapped = responses(slice.getContent());
-        return PageResponse.from(slice, comment -> mapped.get(comment.getId()));
+        return slice.map(comment -> mapped.get(comment.getId()));
     }
 
     @Override

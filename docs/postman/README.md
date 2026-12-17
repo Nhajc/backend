@@ -22,9 +22,14 @@ Log in again to obtain an ADMIN access token. Fill adminUsername and adminPasswo
 4. Run Catalog, Playlists, Library and Comments in order. The playlist/comment created for this run are deleted near the end. Optional admin comment deletion runs only when commentId is set.
 5. Logout runs last. Negative tests pass when the expected error status is returned.
 
-Library timestamps are nullable ISO-8601 instants. null means the item is not saved/followed/favorited. Search, genres, comments and library use page envelopes. Release songs, playlist songs and artist releases are full arrays. Read every library page before comparing a refreshed snapshot against offline data; absence from one page does not imply removal.
+Library sync returns changed media details, membership removals and unavailable IDs. Search and
+comments return `content` and `hasNext`. For the next page, keep the same `size` and increment `page`.
+Artists, releases and genres support browsing through `/search/artists`, `/search/releases` and
+`/search/genres` without `q`. Run the playlist detail request before editing
+if the stored `playlistUpdatedAt` may be stale. Playlist creation and successful edits
+also store this timestamp for subsequent writes.
 
-Fixtures and example request data are described in [fake-data.md](fake-data.md). Set Postman working directory to the repository root so fixture paths resolve. Multipart requests contain data (Text with Content-Type application/json) and file (File). Metadata is a JSON object with arrays and booleans. Image files are optional; omitting an image on PUT removes the avatar (#6) but keeps the playlist cover (#29). Each playlist has its own cover.
+Fixtures and example request data are described in [fake-data.md](fake-data.md). Set the Postman working directory to the backend repository root so fixture paths resolve. For multipart metadata, use a Text part named `data` with content type `application/json` and an optional File part named `file`. Omitting the image removes the account avatar (#6) and preserves the existing image when editing an artist (#8), release (#14) or playlist (#42).
 
 ## Audio tools
 

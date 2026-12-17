@@ -1,10 +1,11 @@
 package com.nhajc.server.user.service.impl;
 
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.security.Actors;
 import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.storage.ImageStorage;
 import com.nhajc.server.storage.ObjectStorageCleanup;
-import com.nhajc.server.user.dto.UpdateProfileRequest;
+import com.nhajc.server.user.dto.ProfileRequest;
 import com.nhajc.server.user.dto.UserResponse;
 import com.nhajc.server.user.mapper.UserResponseMapper;
 import com.nhajc.server.user.repository.UserRepository;
@@ -25,13 +26,17 @@ public class UserServiceImpl implements UserService {
     private final UserResponseMapper responses;
     private final TransactionTemplate transaction;
 
+    private final MediaTimestampRepository timestamps;
+
     public UserServiceImpl(
             UserRepository users,
             UserAccess access,
             ImageStorage images,
             ObjectStorageCleanup cleanup,
             UserResponseMapper responses,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.users = users;
         this.access = access;
         this.images = images;
@@ -47,15 +52,18 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserResponse updateProfile(String subject, UpdateProfileRequest request, MultipartFile file) {
+    public UserResponse updateProfile(String subject, ProfileRequest request, MultipartFile file) {
         UUID id = Actors.id(subject);
         access.require(id);
         String key = images.upload("avatars/users/" + id + "/avatar", images.fromMultipart(file));
         return transaction.execute(status -> {
             var user = users.findLockedById(id).orElseThrow(UserAccess::missing);
+            if (java.util.Objects.equals(key, user.getAvatarObjectKey())) return responses.from(user);
             cleanup.enqueue(user.getAvatarObjectKey());
             user.updateAvatarObject(key);
             cleanup.completeUpload(key);
+            users.flush();
+            timestamps.ownerChanged(id);
             return responses.from(user);
         });
     }

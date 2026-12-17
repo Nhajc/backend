@@ -4,12 +4,21 @@ import com.nhajc.server.artist.entity.Artist;
 import com.nhajc.server.common.entity.UuidEntity;
 import com.nhajc.server.genre.entity.Genre;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
 @Entity
 @Table(name = "releases")
 public class Release extends UuidEntity {
+
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    private Instant updatedAt;
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String title;
 

@@ -1,6 +1,7 @@
 package com.nhajc.server.admin.service;
 
 import com.nhajc.server.artist.repository.ArtistRepository;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.dto.SongUploadResponse;
 import com.nhajc.server.song.dto.SongUploadsRequest;
@@ -33,6 +34,8 @@ public class StagedSongUploadService {
     private final EntityManager entities;
     private final TransactionTemplate transaction;
 
+    private final MediaTimestampRepository timestamps;
+
     public StagedSongUploadService(
             SongServiceImpl audio,
             JdbcTemplate jdbc,
@@ -41,7 +44,9 @@ public class StagedSongUploadService {
             ArtistRepository artists,
             ObjectStorageCleanup cleanup,
             EntityManager entities,
-            PlatformTransactionManager manager) {
+            PlatformTransactionManager manager,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.audio = audio;
         this.jdbc = jdbc;
         this.releases = releases;
@@ -141,7 +146,14 @@ public class StagedSongUploadService {
             credits.put(detail.id(), detail.artistIds().stream().map(byId::get).toList());
         }
         entities.createNativeQuery("SET CONSTRAINTS songs_release_id_track_number_key DEFERRED").executeUpdate();
-        for (var song : current) song.setTrackNumber(request.songIds().indexOf(song.getId()) + 1);
+        var changed = new HashSet<UUID>();
+        for (var song : current) {
+            int position = request.songIds().indexOf(song.getId()) + 1;
+            if (song.getTrackNumber() == position) continue;
+            song.setTrackNumber(position);
+            changed.add(song.getId());
+        }
+        boolean coverChanged = false;
         for (var detail : request.songs()) {
             var upload = staged.get(detail.id());
             var song =
@@ -155,11 +167,20 @@ public class StagedSongUploadService {
             song.setDetails(detail.description(), credits.get(detail.id()));
             songs.save(song);
             upload.keys().values().forEach(cleanup::completeUpload);
-            if (upload.cover() != null && releases.setCoverIfAbsent(releaseId, upload.cover()) == 1)
+            if (upload.cover() != null && releases.setCoverIfAbsent(releaseId, upload.cover()) == 1) {
+                coverChanged = true;
                 cleanup.completeUpload(upload.cover());
+            }
             jdbc.update("DELETE FROM staged_song_uploads WHERE id=?", upload.id());
         }
         entities.flush();
+        if (coverChanged) changed.addAll(timestamps.songsOnRelease(releaseId));
+        if (!ids.isEmpty() || !changed.isEmpty()) {
+            timestamps.releases(List.of(releaseId));
+            timestamps.songs(changed);
+            timestamps.playlists(timestamps.playlistsWithSongs(changed));
+        }
+        if (!ids.isEmpty()) timestamps.artists(timestamps.artistsOnRelease(releaseId));
     }
 
     @Transactional

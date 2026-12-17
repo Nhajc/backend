@@ -15,4 +15,6 @@ public record ReleaseSummaryResponse(
         LocalDate releaseDate,
         long songCount,
         List<ArtistSummaryResponse> artists,
-        Instant lastActivityAt) {}
+        Instant lastActivityAt,
+        Instant updatedAt,
+        Instant savedAt) {}

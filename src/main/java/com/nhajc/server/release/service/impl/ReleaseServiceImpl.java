@@ -3,9 +3,9 @@ package com.nhajc.server.release.service.impl;
 import com.nhajc.server.admin.repository.StagedSongUploadRepository;
 import com.nhajc.server.artist.entity.Artist;
 import com.nhajc.server.artist.repository.ArtistRepository;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.service.*;
 import com.nhajc.server.genre.repository.GenreRepository;
-import com.nhajc.server.library.repository.SavedReleaseRepository;
 import com.nhajc.server.release.dto.ReleaseRequest;
 import com.nhajc.server.release.dto.ReleaseResponse;
 import com.nhajc.server.release.entity.Release;
@@ -18,6 +18,7 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,8 +35,9 @@ public class ReleaseServiceImpl implements ReleaseService {
     private final SongRepository songs;
     private final UserAccess users;
     private final MediaViews views;
-    private final SavedReleaseRepository saved;
     private final StagedSongUploadRepository uploads;
+
+    private final MediaTimestampRepository timestamps;
 
     public ReleaseServiceImpl(
             ReleaseRepository releases,
@@ -47,8 +49,9 @@ public class ReleaseServiceImpl implements ReleaseService {
             SongRepository songs,
             UserAccess users,
             MediaViews views,
-            SavedReleaseRepository saved,
-            StagedSongUploadRepository uploads) {
+            StagedSongUploadRepository uploads,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.releases = releases;
         this.images = images;
         this.artists = artists;
@@ -58,7 +61,6 @@ public class ReleaseServiceImpl implements ReleaseService {
         this.songs = songs;
         this.users = users;
         this.views = views;
-        this.saved = saved;
         this.uploads = uploads;
     }
 
@@ -90,17 +92,17 @@ public class ReleaseServiceImpl implements ReleaseService {
                             key,
                             releaseArtists,
                             releaseGenres));
+            timestamps.artists(request.artistIds());
             cleanup.completeUpload(key);
         });
         return id;
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReleaseResponse get(UUID actor, UUID id) {
         users.require(actor);
         var release = releases.findById(id).orElseThrow(ReleaseServiceImpl::missingRelease);
-        saved.touch(actor, id, java.time.Instant.now());
         var values = songs.findByRelease_IdOrderByTrackNumberAscIdAsc(id);
         var mapped = views.songs(values.stream().map(song -> song.getId()).toList(), actor);
         return new ReleaseResponse(
@@ -130,9 +132,22 @@ public class ReleaseServiceImpl implements ReleaseService {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Genre not found.");
             }
 
-            // Delete old credit rows before inserting a different order (unique artist/position).
-            release.clearArtistCredits();
-            releases.flush();
+            var oldCredits = release.getArtists().stream().map(Artist::getId).toList();
+            var creditsChanged = !oldCredits.equals(request.artistIds());
+            var coverOrTitleChanged = key != null || !release.getTitle().equals(request.title());
+            var summaryChanged =
+                    coverOrTitleChanged
+                            || creditsChanged
+                            || release.getReleaseType() != request.releaseType()
+                            || !release.getReleaseDate().equals(request.releaseDate());
+            var genresChanged =
+                    !new HashSet<>(release.getGenres().stream().map(g -> g.getId()).toList())
+                            .equals(new HashSet<>(request.genreIds()));
+            if (!summaryChanged && !genresChanged) return;
+            if (creditsChanged) {
+                release.clearArtistCredits();
+                releases.flush();
+            }
             release.updateDetails(
                     request.title(), request.releaseType(), request.releaseDate(), releaseArtists, releaseGenres);
             if (key != null) {
@@ -142,6 +157,16 @@ public class ReleaseServiceImpl implements ReleaseService {
                 cleanup.completeUpload(key);
             }
             releases.flush();
+            timestamps.releases(List.of(id));
+            if (coverOrTitleChanged) {
+                timestamps.songs(timestamps.songsOnRelease(id));
+                timestamps.playlists(timestamps.playlistsWithRelease(id));
+            }
+            if (summaryChanged) {
+                var credited = new HashSet<>(oldCredits);
+                credited.addAll(request.artistIds());
+                timestamps.artists(credited);
+            }
         });
     }
 
@@ -158,8 +183,12 @@ public class ReleaseServiceImpl implements ReleaseService {
             upload.getObjectKeys().forEach(cleanup::expedite);
         }
         // Existing database foreign keys cascade songs and their dependent rows.
+        var affectedArtists = timestamps.artistsOnRelease(id);
+        var affectedPlaylists = timestamps.playlistsWithRelease(id);
         releases.delete(release);
         releases.flush();
+        timestamps.artists(affectedArtists);
+        timestamps.playlists(affectedPlaylists);
     }
 
     private static void requireUniqueIds(ReleaseRequest request) {
