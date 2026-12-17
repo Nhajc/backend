@@ -1,7 +1,10 @@
 package com.nhajc.server.song.service.impl;
 
+import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.audio.*;
+import com.nhajc.server.song.entity.PlaySourceType;
+import com.nhajc.server.song.repository.PlayHistoryRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.song.service.SongService;
 import com.nhajc.server.storage.ImageStorage;
@@ -39,6 +42,8 @@ public class SongServiceImpl implements SongService {
     private final ObjectStorageService storage;
     private final ObjectStorageCleanup cleanup;
     private final TransactionTemplate transaction;
+    private final PlayHistoryRepository history;
+    private final UserAccess users;
 
     public SongServiceImpl(
             SongRepository songs,
@@ -47,7 +52,11 @@ public class SongServiceImpl implements SongService {
             ImageStorage images,
             ObjectStorageService storage,
             ObjectStorageCleanup cleanup,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            PlayHistoryRepository history,
+            UserAccess users) {
+        this.history = history;
+        this.users = users;
         this.songs = songs;
         this.releases = releases;
         this.encoder = encoder;
@@ -123,13 +132,21 @@ public class SongServiceImpl implements SongService {
     }
 
     @Override
-    public String audioUrl(UUID id, String quality) {
+    public String audioUrl(UUID actor, UUID id, String quality, PlaySourceType sourceType, UUID sourceId) {
+        if ((sourceType == null) != (sourceId == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide both sourceType and sourceId.");
+        }
+        users.require(actor);
         if (!Set.of("low", "medium", "high", "lossless").contains(quality)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid audio quality.");
         }
-        return storage.getPresignedUrl(
-                songs.findAudioKey(id, quality)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song audio not found.")));
+        String url =
+                storage.getPresignedUrl(
+                        songs.findAudioKey(id, quality)
+                                .orElseThrow(() ->
+                                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Song audio not found.")));
+        transaction.executeWithoutResult(status -> history.record(actor, id, sourceType, sourceId));
+        return url;
     }
 
     private static ResponseStatusException tooLarge() {

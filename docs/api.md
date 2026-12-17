@@ -44,7 +44,7 @@
 | 22 | GET | `/releases/{id}` | U | | `ReleaseResponse` | All tracks in track order. |
 | 23 | GET | `/playlists/{id}` | U | | `PlaylistResponse` | All tracks in playlist order. Private playlists return 404 for other users. |
 | 24 | GET | `/artists/{id}` | U | | `ArtistResponse` | All releases, newest first. |
-| 25 | GET | `/songs/{id}/audio/{quality}` | U | | 302 | Quality is `low` (HE-AAC 64 kbps), `medium` (AAC-LC 128 kbps), `high` (AAC-LC 256 kbps) or `lossless` (FLAC). The signed redirect supports `Range`. |
+| 25 | GET | `/songs/{id}/audio/{quality}` | U | | 302 | Quality is `low` (HE-AAC 64 kbps), `medium` (AAC-LC 128 kbps), `high` (AAC-LC 256 kbps) or `lossless` (FLAC). The signed redirect supports `Range` and records playback. Send both `sourceType` (`PLAYLIST` or `RELEASE`) and `sourceId` (UUID), or omit both. An incomplete pair returns 400. |
 | 26 | GET | `/search` | U | | `SliceResponse<TypedItemResponse>` | Requires `q` of 1–100 characters. Mixed results rank by exact, prefix and substring matches, then by name, type and ID. |
 | 27 | GET | `/search/songs` | U | | `SliceResponse<SongResponse>` | Requires `q` of 1–100 characters. |
 | 28 | GET | `/search/releases` | U | | `SliceResponse<ReleaseSummaryResponse>` | Optional `q` up to 100 characters. Blank lists by title. |

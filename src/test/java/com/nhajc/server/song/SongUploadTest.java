@@ -48,7 +48,9 @@ class SongUploadTest {
                         images,
                         storage,
                         cleanup,
-                        manager);
+                        manager,
+                        mock(com.nhajc.server.song.repository.PlayHistoryRepository.class),
+                        mock(com.nhajc.server.common.service.UserAccess.class));
         when(releases.existsById(releaseId)).thenReturn(true);
         when(encoder.encode(any(), any(), any()))
                 .thenAnswer(invocation -> {

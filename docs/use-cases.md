@@ -45,6 +45,7 @@
 | ArtistScreen | Open | #24 | Name, avatar, all releases (newest release date first). Followed artists can browse their cached discography offline |
 | | Follow / unfollow | #37, #38 | |
 | PlayerScreen | Play, seek | #25 | Fetch audio when it is unavailable on the device |
+| | Record playback | #25 | A successful audio redirect records history and updates Recent for favorites, followed credits and the saved source. Offline playback updates local Recent |
 | | Favorite / unfavorite | #39, #40 | Heart button |
 | | Lock screen cover | | The song's release cover, already in the song list |
 | | Comments (scroll down) | #44 | Newest first, 10 per page. Each shows avatar, username, reply count |
@@ -56,7 +57,7 @@
 | LibraryScreen | Sync | #32 | At startup and on refresh, send Library IDs and downloaded songs with their updatedAt timestamps, including songs downloaded through a collection and songs selected for individual download. Store all saved playlists and releases with ordered tracks, credits, follows and favorites in Room. Offline browsing works before opening a collection or downloading audio |
 | | Filter chips | | Releases, Playlists, Artists (followed), Songs (favorites). On the phone |
 | | Search bar | | On the phone. Filters by title or name from the 3rd character |
-| | Sort | | On the phone. Recent (default; latest save or playlist edit first), Name, Artist (playlists: owner; not for artists), Downloaded (only downloaded, newest first) |
+| | Sort | | On the phone. Recent (default; latest save, play or playlist edit first), Name, Artist (playlists: owner; not for artists), Downloaded (only downloaded, newest first) |
 | | Create playlist (+) | #41 | Max 200 per user. Added to my library. Starts empty (`songIds` = []) |
 | SongMenu (⋮ on a song) | Favorite / unfavorite | #39, #40 | In every song list (release, playlist, search, Library Songs) |
 | | Add to playlist | #43 | In every song list and PlayerScreen. Lists my playlists (from the phone), plus "New playlist" (#41). Goes to the end. Adding it twice does nothing. Max 1000 songs |
