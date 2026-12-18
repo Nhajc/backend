@@ -12,7 +12,7 @@ import com.nhajc.server.common.exception.ApiExceptionHandler;
 import com.nhajc.server.config.SecurityConfig;
 import com.nhajc.server.storage.exception.ObjectStorageException;
 import com.nhajc.server.user.controller.UserController;
-import com.nhajc.server.user.dto.UpdateProfileRequest;
+import com.nhajc.server.user.dto.ProfileRequest;
 import com.nhajc.server.user.dto.UserResponse;
 import com.nhajc.server.user.entity.UserRole;
 import com.nhajc.server.user.service.UserService;
@@ -197,7 +197,7 @@ class AuthHttpTest {
                                 .file(new MockMultipartFile("data", "", "application/json", "{}".getBytes()))
                                 .header("Authorization", "Bearer " + accessToken(userId)))
                 .andExpect(status().isOk());
-        verify(users).updateProfile(userId.toString(), new UpdateProfileRequest(), file);
+        verify(users).updateProfile(userId.toString(), new ProfileRequest(), file);
     }
 
     @Test
@@ -239,7 +239,7 @@ class AuthHttpTest {
                                 .header("Authorization", "Bearer " + accessToken(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avatarUrl").isEmpty());
-        verify(users).updateProfile(userId.toString(), new UpdateProfileRequest(), null);
+        verify(users).updateProfile(userId.toString(), new ProfileRequest(), null);
     }
 
     private String accessToken(UUID userId) {

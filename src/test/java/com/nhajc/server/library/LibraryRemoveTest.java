@@ -9,8 +9,8 @@ import com.nhajc.server.library.repository.*;
 import com.nhajc.server.library.service.impl.LibraryServiceImpl;
 import com.nhajc.server.playlist.entity.Playlist;
 import com.nhajc.server.playlist.repository.PlaylistRepository;
+import com.nhajc.server.playlist.service.PlaylistService;
 import com.nhajc.server.release.repository.ReleaseRepository;
-import com.nhajc.server.search.repository.DiscoveryRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.user.entity.User;
 import java.util.*;
@@ -32,8 +32,9 @@ class LibraryRemoveTest {
                         saved,
                         mock(FollowedArtistRepository.class),
                         mock(FavoriteSongRepository.class),
-                        mock(DiscoveryRepository.class),
-                        mock(DiscoveryViews.class));
+                        mock(PlaylistService.class),
+                        mock(LibrarySyncRepository.class),
+                        mock(MediaViews.class));
         UUID actor = UUID.randomUUID(), id = UUID.randomUUID();
         var owner = mock(User.class);
         when(owner.getId()).thenReturn(UUID.randomUUID());

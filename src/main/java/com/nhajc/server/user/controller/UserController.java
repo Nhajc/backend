@@ -31,7 +31,7 @@ public class UserController {
     @PutMapping(value = "/me", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public UserResponse updateProfile(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestPart("data") @Valid @NotNull UpdateProfileRequest data,
+            @RequestPart("data") @Valid @NotNull ProfileRequest data,
             @RequestPart(value = "file", required = false) MultipartFile file,
             HttpServletRequest request) {
         multipart.validateParts(request);

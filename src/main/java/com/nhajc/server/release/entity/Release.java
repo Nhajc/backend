@@ -4,12 +4,21 @@ import com.nhajc.server.artist.entity.Artist;
 import com.nhajc.server.common.entity.UuidEntity;
 import com.nhajc.server.genre.entity.Genre;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
 @Entity
 @Table(name = "releases")
 public class Release extends UuidEntity {
+
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    private Instant updatedAt;
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String title;
 
@@ -79,5 +88,27 @@ public class Release extends UuidEntity {
 
     public void setCoverObjectKey(String key) {
         this.coverObjectKey = key;
+    }
+
+    public Set<Genre> getGenres() {
+        return Collections.unmodifiableSet(genres);
+    }
+
+    public void clearArtistCredits() {
+        artists.clear();
+    }
+
+    public void updateDetails(
+            String title, ReleaseType releaseType, LocalDate releaseDate, List<Artist> artists, Set<Genre> genres) {
+
+        this.title = title;
+        this.releaseType = releaseType;
+        this.releaseDate = releaseDate;
+
+        this.artists.clear();
+        this.artists.addAll(artists);
+
+        this.genres.clear();
+        this.genres.addAll(genres);
     }
 }

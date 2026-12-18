@@ -12,11 +12,15 @@ class ResponseContractsTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void mixedItemsKeepDiscriminatorAndFlattenWithinGenericPage() {
-        var dto = new TypedItemResponse<>("ARTIST", new ArtistSummaryResponse(UUID.randomUUID(), "Artist", null, null));
-        var json = mapper.readTree(mapper.writeValueAsString(new PageResponse<>(List.of(dto), 2, 5, true)));
-        assertThat(json.get("page").asInt()).isEqualTo(2);
-        assertThat(json.get("size").asInt()).isEqualTo(5);
+    void mixedItemsKeepDiscriminatorAndFlattenWithinSlice() {
+        var dto =
+                new TypedItemResponse<>(
+                        "ARTIST",
+                        new ArtistSummaryResponse(
+                                UUID.randomUUID(), "Artist", null, null, java.time.Instant.EPOCH, null));
+        var json = mapper.readTree(mapper.writeValueAsString(new SliceResponse<>(List.of(dto), true)));
+        assertThat(json.size()).isEqualTo(2);
+        assertThat(json.get("hasNext").asBoolean()).isTrue();
         var item = json.get("content").get(0);
         assertThat(item.get("type").asText()).isEqualTo("ARTIST");
         assertThat(item.get("name").asText()).isEqualTo("Artist");
@@ -34,11 +38,14 @@ class ResponseContractsTest {
                         true,
                         null,
                         0,
-                        java.time.Instant.parse("2026-11-23T00:00:00Z"));
+                        java.time.Instant.parse("2026-11-23T00:00:00Z"),
+                        java.time.Instant.EPOCH,
+                        null);
         var dto = new PlaylistResponse(summary, List.of());
         var json = mapper.readTree(mapper.writeValueAsString(dto));
         assertThat(json.get("isPrivate").asBoolean()).isTrue();
         assertThat(json.get("lastActivityAt").asText()).isEqualTo("2026-11-23T00:00:00Z");
+        assertThat(json.get("updatedAt").asText()).isEqualTo("1970-01-01T00:00:00Z");
         assertThat(json.has("isSaved")).isFalse();
         assertThat(json.has("private")).isFalse();
         assertThat(json.has("saved")).isFalse();

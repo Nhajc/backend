@@ -33,7 +33,7 @@ public class PlaylistController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public PlaylistResponse create(
+    public PlaylistSummaryResponse create(
             @RequestPart("data") @Valid @NotNull PlaylistRequest data,
             @RequestPart(value = "file", required = false) MultipartFile file,
             @AuthenticationPrincipal Jwt jwt,
@@ -43,21 +43,14 @@ public class PlaylistController {
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void update(
+    public PlaylistSummaryResponse update(
             @PathVariable UUID id,
             @RequestPart("data") @Valid @NotNull PlaylistRequest data,
             @RequestPart(value = "file", required = false) MultipartFile file,
             @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest request) {
         multipart.validateParts(request);
-        playlists.update(Actors.id(jwt), id, data, file);
-    }
-
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        playlists.delete(Actors.id(jwt), id);
+        return playlists.update(Actors.id(jwt), id, data, file);
     }
 
     @PutMapping("/{id}/songs/{songId}")

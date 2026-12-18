@@ -9,4 +9,8 @@ public interface ArtistService {
     UUID create(ArtistRequest request, MultipartFile file);
 
     ArtistResponse get(UUID actor, UUID id);
+
+    void update(UUID actor, UUID id, ArtistRequest request, MultipartFile file);
+
+    void delete(UUID actor, UUID id);
 }

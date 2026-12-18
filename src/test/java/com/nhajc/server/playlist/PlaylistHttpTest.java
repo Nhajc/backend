@@ -8,7 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.nhajc.server.common.http.HttpTestSupport;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 class PlaylistHttpTest extends HttpTestSupport {
     @Test
@@ -24,14 +26,20 @@ class PlaylistHttpTest extends HttpTestSupport {
     }
 
     @Test
-    void replacementWithoutFileKeepsCover() throws Exception {
-        UUID id = UUID.randomUUID();
+    void createWithMissingSongsReturnsTheirIdsInProblemDetail() throws Exception {
+        var song = UUID.randomUUID();
+        var error = new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found.");
+        error.getBody().setProperty("songIds", List.of(song));
+        when(playlists.create(any(), any(), isNull())).thenThrow(error);
+
         mvc.perform(
-                        multipart(org.springframework.http.HttpMethod.PUT, "/api/v1/playlists/" + id)
-                                .file(data("{\"title\":\"Title\",\"isPrivate\":true,\"songIds\":[]}"))
+                        multipart("/api/v1/playlists")
+                                .file(data("{\"title\":\"Title\",\"isPrivate\":true,\"songIds\":[\"" + song + "\"]}"))
                                 .header("Authorization", "Bearer " + token("USER")))
-                .andExpect(status().isNoContent());
-        verify(playlists).update(any(), eq(id), any(), isNull());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.detail").value("Song not found."))
+                .andExpect(jsonPath("$.songIds[0]").value(song.toString()));
     }
 
     @Test

@@ -3,11 +3,20 @@ package com.nhajc.server.playlist.entity;
 import com.nhajc.server.common.entity.UuidEntity;
 import com.nhajc.server.user.entity.User;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "playlists")
 public class Playlist extends UuidEntity {
+
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    private Instant updatedAt;
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String title;
 

@@ -9,13 +9,12 @@ import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
-import java.io.ByteArrayInputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -40,23 +39,11 @@ public class MinioStorageServiceImpl implements ObjectStorageService {
     }
 
     @Override
-    public void upload(String key, byte[] data, String contentType) {
-        try (var input = new ByteArrayInputStream(data)) {
+    public void upload(String key, Resource source, MediaType contentType) {
+        try (var input = source.getInputStream()) {
             client.putObject(
-                    PutObjectArgs.builder().bucket(bucket).object(key).stream(input, (long) data.length, -1L)
-                            .contentType(contentType)
-                            .build());
-        } catch (Exception exception) {
-            throw new ObjectStorageException("Unable to upload object.", exception);
-        }
-    }
-
-    @Override
-    public void upload(String key, Path file, String contentType) {
-        try (var input = Files.newInputStream(file)) {
-            client.putObject(
-                    PutObjectArgs.builder().bucket(bucket).object(key).stream(input, Files.size(file), -1L)
-                            .contentType(contentType)
+                    PutObjectArgs.builder().bucket(bucket).object(key).stream(input, source.contentLength(), -1L)
+                            .contentType(contentType.toString())
                             .build());
         } catch (Exception exception) {
             throw new ObjectStorageException("Unable to upload object.", exception);

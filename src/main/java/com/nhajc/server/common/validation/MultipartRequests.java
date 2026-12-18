@@ -9,17 +9,26 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class MultipartRequests {
-    private static final Set<String> PARTS = Set.of("data", "file");
-
     public void validateParts(HttpServletRequest request) {
+        validateParts(
+                request, Set.of("data", "file"), "Multipart requires one JSON data part and at most one file part.");
+    }
+
+    public void validateFileOnly(HttpServletRequest request) {
+        validateParts(request, Set.of("file"), "Multipart requires exactly one file part.");
+    }
+
+    private void validateParts(HttpServletRequest request, Set<String> allowedParts, String message) {
         for (var entry : request.getParameterMap().entrySet()) {
-            if (!PARTS.contains(entry.getKey()) || entry.getValue().length != 1) throw invalid();
+            if (!allowedParts.contains(entry.getKey()) || entry.getValue().length != 1)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
         var multipart =
                 org.springframework.web.util.WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
         if (multipart != null) {
             for (var entry : multipart.getMultiFileMap().entrySet()) {
-                if (!PARTS.contains(entry.getKey()) || entry.getValue().size() != 1) throw invalid();
+                if (!allowedParts.contains(entry.getKey()) || entry.getValue().size() != 1)
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
             }
         }
         if (request.getParameterMap().containsKey("file")) {
@@ -27,10 +36,5 @@ public class MultipartRequests {
                     HttpStatus.BAD_REQUEST,
                     "file must be a File part in multipart/form-data, not text or a file path.");
         }
-    }
-
-    private static ResponseStatusException invalid() {
-        return new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Multipart requires one JSON data part and at most one file part.");
     }
 }

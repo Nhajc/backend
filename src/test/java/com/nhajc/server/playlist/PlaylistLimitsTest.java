@@ -31,7 +31,8 @@ class PlaylistLimitsTest {
                     mock(MediaViews.class),
                     mock(com.nhajc.server.storage.ImageStorage.class),
                     mock(com.nhajc.server.storage.ObjectStorageCleanup.class),
-                    manager());
+                    manager(),
+                    mock(com.nhajc.server.common.repository.MediaTimestampRepository.class));
     final UUID actor = UUID.randomUUID(), id = UUID.randomUUID(), songId = UUID.randomUUID();
 
     static org.springframework.transaction.PlatformTransactionManager manager() {

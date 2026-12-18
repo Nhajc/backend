@@ -411,7 +411,7 @@
                   "    console.info(\"Pick a JPEG/PNG file in Body → form-data → file before sending.\");",
                   "    pm.execution.skipRequest();",
                   "}",
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -468,7 +468,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1088,9 +1088,9 @@
           "name": "List genres as admin",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/genres?page={{genrePage}}&size={{genreSize}}",
+            "url": "{{baseUrl}}/api/v1/search/genres?page={{genrePage}}&size={{genreSize}}",
             "header": [],
-            "description": "GET {{baseUrl}}/api/v1/genres?page={{genrePage}}&size={{genreSize}}. See ../api.md for the contract."
+            "description": "GET {{baseUrl}}/api/v1/search/genres?page={{genrePage}}&size={{genreSize}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -1109,19 +1109,16 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "if(pm.response.code===200){",
-                  "    const body=pm.response.json();",
-                  "    pm.test(\"Response follows the API contract\",function(){",
-                  "        pm.expect(body).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");",
-                  "        pm.expect(body.content).to.be.an(\"array\");",
-                  "        pm.expect(body.hasNext).to.be.a(\"boolean\");",
-                  "        pm.expect(body.content.length).to.be.at.most(Number(pm.variables.replaceIn(\"{{genreSize}}\")));",
-                  "    });",
-                  "    pm.test(\"Response follows the API contract\",function(){",
-                  "        body.content.forEach(item=>pm.expect(item).to.have.all.keys(\"id\",\"name\",\"slug\"));",
-                  "    });",
-                  "}",
-                  "if(pm.response.code===200){const b=pm.response.json();pm.test(\"Page and size match request\",function(){pm.expect(b.page).to.eql(Number(pm.variables.get(\"genrePage\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"genreSize\")));});}"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"genreSize\")));",
+                  "});",
+                  "pm.test(\"Genre results contain id, name and slug\", () => {",
+                  "    pm.response.json().content.forEach(item => pm.expect(item).to.have.all.keys(\"id\", \"name\", \"slug\"));",
+                  "});"
                 ]
               }
             }
@@ -1165,7 +1162,7 @@
                   "    const source=imagePart.src;",
                   "    if(!source || (Array.isArray(source) && source.length===0)) imagePart.disabled=true;",
                   "}",
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1222,7 +1219,7 @@
                   "    const source=imagePart.src;",
                   "    if(!source || (Array.isArray(source) && source.length===0)) imagePart.disabled=true;",
                   "}",
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1233,28 +1230,22 @@
                 "exec": [
                   "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
                   "if(pm.response.code===201){pm.test(\"Response follows the API contract\",function(){pm.expect(pm.response.json()).to.have.all.keys(\"id\");});pm.environment.set(\"releaseId\",pm.response.json().id);}",
-                  "if(pm.response.code===201){pm.environment.unset(\"songId\");pm.environment.set(\"trackNumber\",\"1\");}"
+                  "if (pm.response.code === 201) { pm.environment.unset(\"uploadId\"); pm.environment.unset(\"songId\"); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Upload FLAC song",
+          "name": "Stage FLAC draft",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/songs",
+            "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/song-uploads",
             "header": [],
-            "description": "POST {{baseUrl}}/api/v1/admin/releases/{{releaseId}}/songs. See ../api.md for the contract.",
+            "description": "Prepare audio for the release created by this workflow. Send the FLAC file as the only multipart part.",
             "body": {
               "mode": "formdata",
               "formdata": [
-                {
-                  "key": "data",
-                  "type": "text",
-                  "value": "{\n  \"trackNumber\": \"{{trackNumber}}\",\n  \"title\": \"{{songTitle}}\"\n}",
-                  "contentType": "application/json"
-                },
                 {
                   "key": "file",
                   "type": "file",
@@ -1270,10 +1261,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (String(pm.environment.get(\"autoGenerateData\")).toLowerCase()===\"true\") pm.environment.set(\"songTitle\", \"Demo song \"+pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\").slice(0, 8));",
-                  "if(!pm.environment.get(\"songTitle\"))pm.environment.set(\"songTitle\",\"Demo song\");",
-                  "const part=pm.request.body.formdata.toJSON().find(item=>item.key===\"file\"&&!item.disabled);const src=part&&part.src;if(!(typeof src===\"string\"&&src.length||Array.isArray(src)&&src.length)){console.info(\"Select a FLAC file in the file part.\");pm.execution.skipRequest();}",
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "pm.environment.unset(\"uploadId\");",
+                  "pm.environment.unset(\"songId\");",
+                  "if (!pm.environment.get(\"releaseId\")) throw new Error(\"Create the fixture release first.\");",
+                  "const file = pm.request.body.formdata.toJSON().find(item => item.key === \"file\" && !item.disabled);",
+                  "if (!file || !file.src || !file.src.length) {",
+                  "    console.info(\"Select a FLAC file in the file part.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
                 ]
               }
             },
@@ -1282,8 +1277,81 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
-                  "if(pm.response.code===201){pm.test(\"Response follows the API contract\",function(){pm.expect(pm.response.json()).to.have.all.keys(\"id\");});pm.environment.set(\"songId\",pm.response.json().id);}"
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const draft = pm.response.json();",
+                  "    pm.test(\"Draft details\", () => {",
+                  "        pm.expect(draft).to.have.all.keys(\"id\", \"durationSeconds\", \"expiresAt\");",
+                  "        pm.expect(draft.id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "        pm.expect(draft.durationSeconds).to.be.a(\"number\").and.above(0);",
+                  "        pm.expect(Number.isNaN(Date.parse(draft.expiresAt))).to.equal(false);",
+                  "    });",
+                  "    pm.environment.set(\"uploadId\", draft.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish FLAC draft",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/song-uploads",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Publish the draft as the only track on the newly created fixture release.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"songs\": [\n    {\n      \"id\": \"{{uploadId}}\",\n      \"title\": \"{{songTitle}}\",\n      \"description\": null,\n      \"artistIds\": [\n        \"{{artistId}}\"\n      ]\n    }\n  ],\n  \"songIds\": [\n    \"{{uploadId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uploadId = pm.environment.get(\"uploadId\");",
+                  "if (!uploadId) {",
+                  "    console.info(\"Stage the fixture FLAC draft first.\");",
+                  "    pm.execution.skipRequest();",
+                  "} else {",
+                  "    const artistId = pm.environment.get(\"artistId\");",
+                  "    if (!artistId || !pm.environment.get(\"releaseId\")) throw new Error(\"Create the fixture artist and release first.\");",
+                  "    if (String(pm.environment.get(\"autoGenerateData\")).toLowerCase() === \"true\") {",
+                  "        const suffix = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\").slice(0, 8);",
+                  "        pm.environment.set(\"songTitle\", \"Demo song \" + suffix);",
+                  "    }",
+                  "    const payload = JSON.parse(pm.request.body.raw);",
+                  "    payload.songs[0].id = uploadId;",
+                  "    payload.songs[0].title = pm.environment.get(\"songTitle\") || \"Demo song\";",
+                  "    payload.songs[0].artistIds = [artistId];",
+                  "    payload.songIds = [uploadId];",
+                  "    pm.request.body.update(JSON.stringify(payload));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "    pm.environment.set(\"songId\", pm.environment.get(\"uploadId\"));",
+                  "    pm.environment.unset(\"uploadId\");",
+                  "}"
                 ]
               }
             }
@@ -1303,7 +1371,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if(!pm.environment.get(\"songId\")){console.info(\"Upload a song first to obtain songId.\");pm.execution.skipRequest();}"
+                  "if(!pm.environment.get(\"songId\")){console.info(\"Publish a draft first to obtain songId.\");pm.execution.skipRequest();}"
                 ]
               }
             },
@@ -1336,7 +1404,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if(!pm.environment.get(\"songId\")){console.info(\"Upload a song first to obtain songId.\");pm.execution.skipRequest();}"
+                  "if(!pm.environment.get(\"songId\")){console.info(\"Publish a draft first to obtain songId.\");pm.execution.skipRequest();}"
                 ]
               }
             },
@@ -1369,7 +1437,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if(!pm.environment.get(\"songId\")){console.info(\"Upload a song first to obtain songId.\");pm.execution.skipRequest();}"
+                  "if(!pm.environment.get(\"songId\")){console.info(\"Publish a draft first to obtain songId.\");pm.execution.skipRequest();}"
                 ]
               }
             },
@@ -1402,7 +1470,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if(!pm.environment.get(\"songId\")){console.info(\"Upload a song first to obtain songId.\");pm.execution.skipRequest();}"
+                  "if(!pm.environment.get(\"songId\")){console.info(\"Publish a draft first to obtain songId.\");pm.execution.skipRequest();}"
                 ]
               }
             },
@@ -1491,7 +1559,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1602,9 +1670,9 @@
           "name": "Get release with songs",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/releases/{{releaseId}}?page={{page}}&size={{size}}",
+            "url": "{{baseUrl}}/api/v1/releases/{{releaseId}}",
             "header": [],
-            "description": "GET {{baseUrl}}/api/v1/releases/{{releaseId}}?page={{page}}&size={{size}}. See ../api.md for the contract."
+            "description": "GET {{baseUrl}}/api/v1/releases/{{releaseId}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -1632,9 +1700,9 @@
           "name": "Get artist with releases",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/artists/{{artistId}}?page={{page}}&size={{size}}",
+            "url": "{{baseUrl}}/api/v1/artists/{{artistId}}",
             "header": [],
-            "description": "GET {{baseUrl}}/api/v1/artists/{{artistId}}?page={{page}}&size={{size}}. See ../api.md for the contract."
+            "description": "GET {{baseUrl}}/api/v1/artists/{{artistId}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -1662,9 +1730,9 @@
           "name": "List genres",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/genres?page={{page}}&size={{size}}",
+            "url": "{{baseUrl}}/api/v1/search/genres?page={{page}}&size={{size}}",
             "header": [],
-            "description": "GET {{baseUrl}}/api/v1/genres?page={{page}}&size={{size}}. See ../api.md for the contract."
+            "description": "GET {{baseUrl}}/api/v1/search/genres?page={{page}}&size={{size}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -1673,7 +1741,16 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
+                  "pm.test(\"Genre results contain id, name and slug\", () => {",
+                  "    pm.response.json().content.forEach(item => pm.expect(item).to.have.all.keys(\"id\", \"name\", \"slug\"));",
+                  "});"
                 ]
               }
             }
@@ -1694,7 +1771,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});",
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
                   "pm.test(\"Mixed items include type and are flattened\",function(){pm.response.json().content.forEach(x=>{pm.expect(x.type).to.be.oneOf([\"SONG\",\"RELEASE\",\"PLAYLIST\",\"ARTIST\"]);pm.expect(x).not.to.have.property(\"item\");});});"
                 ]
               }
@@ -1716,7 +1799,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
+                  "pm.test(\"Typed results contain catalog fields\", () => {",
+                  "    pm.response.json().content.forEach(item => {",
+                  "        pm.expect(item).to.include.all.keys(\"id\", \"title\", \"releaseId\", \"durationSeconds\");",
+                  "        pm.expect(item).not.to.have.property(\"type\");",
+                  "    });",
+                  "});"
                 ]
               }
             }
@@ -1737,7 +1832,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
+                  "pm.test(\"Typed results contain catalog fields\", () => {",
+                  "    pm.response.json().content.forEach(item => {",
+                  "        pm.expect(item).to.include.all.keys(\"id\", \"title\", \"releaseType\", \"songCount\");",
+                  "        pm.expect(item).not.to.have.property(\"type\");",
+                  "    });",
+                  "});"
                 ]
               }
             }
@@ -1758,7 +1865,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
+                  "pm.test(\"Typed results contain catalog fields\", () => {",
+                  "    pm.response.json().content.forEach(item => {",
+                  "        pm.expect(item).to.include.all.keys(\"id\", \"title\", \"owner\", \"isPrivate\");",
+                  "        pm.expect(item).not.to.have.property(\"type\");",
+                  "    });",
+                  "});"
                 ]
               }
             }
@@ -1779,7 +1898,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});",
+                  "pm.test(\"Typed results contain catalog fields\", () => {",
+                  "    pm.response.json().content.forEach(item => {",
+                  "        pm.expect(item).to.include.all.keys(\"id\", \"name\", \"avatarUrl\", \"followedAt\");",
+                  "        pm.expect(item).not.to.have.property(\"type\");",
+                  "    });",
+                  "});"
                 ]
               }
             }
@@ -1855,7 +1986,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1865,7 +1996,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
-                  "if(pm.response.code===201)pm.environment.set(\"playlistId\",pm.response.json().id);"
+                  "if(pm.response.code===201)pm.environment.set(\"playlistId\",pm.response.json().id);",
+                  "if(pm.response.code===201)pm.environment.set(\"playlistUpdatedAt\",pm.response.json().updatedAt);"
                 ]
               }
             }
@@ -1883,7 +2015,7 @@
                 {
                   "key": "data",
                   "type": "text",
-                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": []\n}",
+                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
                   "contentType": "application/json"
                 },
                 {
@@ -1903,7 +2035,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -1912,7 +2044,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\",function(){pm.response.to.have.status(204);});"
+                  "pm.test(\"HTTP 200 and playlist summary\",()=>{pm.response.to.have.status(200);const p=pm.response.json();pm.expect(p).to.have.property(\"updatedAt\");pm.expect(p).not.to.have.property(\"songs\");});",
+                  "if(pm.response.code===200)pm.environment.set(\"playlistUpdatedAt\",pm.response.json().updatedAt);"
                 ]
               }
             }
@@ -1980,9 +2113,9 @@
           "name": "Get playlist with songs",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}?page={{page}}&size={{size}}",
+            "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}",
             "header": [],
-            "description": "GET {{baseUrl}}/api/v1/playlists/{{playlistId}}?page={{page}}&size={{size}}. See ../api.md for the contract."
+            "description": "GET {{baseUrl}}/api/v1/playlists/{{playlistId}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -2000,7 +2133,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"Complete songs array\",()=>{const b=pm.response.json();pm.expect(b.songs).to.be.an(\"array\");pm.expect(b).not.to.have.property(\"summary\");});"
+                  "pm.test(\"Complete songs array\",()=>{const b=pm.response.json();pm.expect(b.songs).to.be.an(\"array\");pm.expect(b).not.to.have.property(\"summary\");});",
+                  "if(pm.response.code===200)pm.environment.set(\"playlistUpdatedAt\",pm.response.json().updatedAt);"
                 ]
               }
             }
@@ -2018,7 +2152,7 @@
                 {
                   "key": "data",
                   "type": "text",
-                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [\n    \"{{songId}}\"\n  ]\n}",
+                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [\n    \"{{songId}}\"\n  ],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
                   "contentType": "application/json"
                 }
               ]
@@ -2031,7 +2165,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -2040,7 +2174,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\",function(){pm.response.to.have.status(204);});"
+                  "pm.test(\"HTTP 200 and playlist summary\",()=>{pm.response.to.have.status(200);const p=pm.response.json();pm.expect(p).to.have.property(\"updatedAt\");pm.expect(p).not.to.have.property(\"songs\");});",
+                  "if(pm.response.code===200)pm.environment.set(\"playlistUpdatedAt\",pm.response.json().updatedAt);"
                 ]
               }
             }
@@ -2051,6 +2186,40 @@
     {
       "name": "Library",
       "item": [
+        {
+          "name": "Sync library",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"releases\": {},\n  \"playlists\": {},\n  \"artists\": {},\n  \"favoritedSongs\": {},\n  \"downloadedSongs\": {}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/library/sync"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Library delta\", () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.playlists).to.be.an(\"array\");",
+                  "  pm.expect(body.songs).to.be.an(\"array\");",
+                  "  pm.expect(body.unfavoritedSongIds).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Save release",
           "request": {
@@ -2168,111 +2337,6 @@
           ]
         },
         {
-          "name": "List mixed library",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/library?page={{page}}&size={{size}}",
-            "header": [],
-            "description": "GET {{baseUrl}}/api/v1/library?page={{page}}&size={{size}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List saved releases",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/library/releases?page={{page}}&size={{size}}",
-            "header": [],
-            "description": "GET {{baseUrl}}/api/v1/library/releases?page={{page}}&size={{size}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List saved playlists",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/library/playlists?page={{page}}&size={{size}}",
-            "header": [],
-            "description": "GET {{baseUrl}}/api/v1/library/playlists?page={{page}}&size={{size}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List followed artists",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/library/artists?page={{page}}&size={{size}}",
-            "header": [],
-            "description": "GET {{baseUrl}}/api/v1/library/artists?page={{page}}&size={{size}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "List favorite songs",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/library/songs?page={{page}}&size={{size}}",
-            "header": [],
-            "description": "GET {{baseUrl}}/api/v1/library/songs?page={{page}}&size={{size}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Unsave release",
           "request": {
             "method": "DELETE",
@@ -2354,35 +2418,6 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 204\",function(){pm.response.to.have.status(204);});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Unsave own playlist - 400",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/api/v1/library/playlists/{{playlistId}}",
-            "header": [],
-            "description": "DELETE {{baseUrl}}/api/v1/library/playlists/{{playlistId}}. See ../api.md for the contract."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "[\"playlistId\"].forEach(key=>{if(!pm.variables.get(key))throw new Error(\"Set required environment variable: \"+key+\" in the selected environment.\");});"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\",function(){pm.response.to.have.status(400);});"
                 ]
               }
             }
@@ -2509,7 +2544,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});"
                 ]
               }
             }
@@ -2539,7 +2580,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-                  "pm.test(\"PageResponse: content/page/size/hasNext\",function(){const b=pm.response.json();pm.expect(b).to.have.all.keys(\"content\",\"page\",\"size\",\"hasNext\");pm.expect(b.content).to.be.an(\"array\");pm.expect(b.page).to.eql(Number(pm.variables.get(\"page\")));pm.expect(b.size).to.eql(Number(pm.variables.get(\"size\")));pm.expect(b.hasNext).to.be.a(\"boolean\");});"
+                  "pm.test(\"Slice contains content and hasNext\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"content\", \"hasNext\");",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.hasNext).to.be.a(\"boolean\");",
+                  "    pm.expect(body.content.length).to.be.at.most(Number(pm.variables.get(\"size\")));",
+                  "});"
                 ]
               }
             }
@@ -2636,7 +2683,7 @@
                 {
                   "key": "data",
                   "type": "text",
-                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": []\n}",
+                  "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
                   "contentType": "application/json"
                 }
               ]
@@ -2649,7 +2696,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(\"trackNumber\" in payload)payload.trackNumber=Number(payload.trackNumber);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
+                  "{const part=pm.request.body.formdata.find(x=>x.key===\"data\");const payload=JSON.parse(part.value);function resolveData(v){if(typeof v===\"string\")return pm.variables.replaceIn(v);if(Array.isArray(v))return v.map(resolveData);if(v&&typeof v===\"object\")Object.keys(v).forEach(k=>v[k]=resolveData(v[k]));return v;}resolveData(payload);if(Array.isArray(payload.genreIds))payload.genreIds=payload.genreIds.filter(x=>x.trim());part.value=JSON.stringify(payload);}"
                 ]
               }
             },
@@ -2658,7 +2705,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\",function(){pm.response.to.have.status(204);});"
+                  "pm.test(\"HTTP 200 and playlist summary\",()=>{pm.response.to.have.status(200);const p=pm.response.json();pm.expect(p).to.have.property(\"updatedAt\");pm.expect(p).not.to.have.property(\"songs\");});",
+                  "if(pm.response.code===200)pm.environment.set(\"playlistUpdatedAt\",pm.response.json().updatedAt);"
                 ]
               }
             }
@@ -2668,9 +2716,9 @@
           "name": "Delete test playlist",
           "request": {
             "method": "DELETE",
-            "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}",
+            "url": "{{baseUrl}}/api/v1/library/playlists/{{playlistId}}",
             "header": [],
-            "description": "DELETE {{baseUrl}}/api/v1/playlists/{{playlistId}}. See ../api.md for the contract."
+            "description": "DELETE {{baseUrl}}/api/v1/library/playlists/{{playlistId}}. See ../api.md for the contract."
           },
           "event": [
             {
@@ -2845,7 +2893,7 @@
         "type": "text/javascript",
         "exec": [
           "if(pm.response.code>=400){pm.test(\"Errors use ProblemDetail\",()=>{const b=pm.response.json();pm.expect(b.status).to.eql(pm.response.code);pm.expect(b.detail).to.be.a(\"string\");});}",
-          "if(pm.response.code===200||pm.response.code===201){const body=pm.response.json();function visit(x){if(!x||typeof x!==\"object\")return;if(Array.isArray(x)){x.forEach(visit);return;}[\"isSaved\",\"isFollowed\",\"isFavorited\"].forEach(k=>pm.expect(x).not.to.have.property(k));[\"lastActivityAt\",\"followedAt\",\"favoritedAt\"].forEach(k=>{if(k in x)pm.expect(x[k]===null||typeof x[k]===\"string\"&&!Number.isNaN(Date.parse(x[k]))).to.eql(true);});Object.values(x).forEach(visit);}pm.test(\"Library state uses nullable timestamps\",()=>visit(body));}"
+          "if(pm.response.code===200||pm.response.code===201){const body=pm.response.json();function visit(x){if(!x||typeof x!==\"object\")return;if(Array.isArray(x)){x.forEach(visit);return;}[\"isSaved\",\"isFollowed\",\"isFavorited\"].forEach(k=>pm.expect(x).not.to.have.property(k));[\"lastActivityAt\",\"updatedAt\"].forEach(k=>{if(k in x)pm.expect(x[k]===null||typeof x[k]===\"string\"&&!Number.isNaN(Date.parse(x[k]))).to.eql(true);});Object.values(x).forEach(visit);}pm.test(\"Library state uses nullable timestamps\",()=>visit(body));}"
         ]
       }
     }

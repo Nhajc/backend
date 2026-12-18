@@ -55,10 +55,10 @@ class MediaViewsTest {
         when(follows.savedIds(eq(actor), any())).thenReturn(Map.of(artist.getId(), now));
         when(favorites.savedIds(eq(actor), any())).thenReturn(Map.of(first, now));
         var result = views.songs(List.of(first, second), actor);
-        assertThat(result.get(first).summary().favoritedAt()).isEqualTo(now);
-        assertThat(result.get(second).summary().favoritedAt()).isNull();
-        assertThat(result.get(first).summary().artists().getFirst().followedAt()).isEqualTo(now);
-        assertThat(result.get(second).summary().artists().getFirst().followedAt()).isEqualTo(now);
+        assertThat(result.get(first).summary().lastActivityAt()).isEqualTo(now);
+        assertThat(result.get(second).summary().lastActivityAt()).isNull();
+        assertThat(result.get(first).summary().artists().getFirst().lastActivityAt()).isEqualTo(now);
+        assertThat(result.get(second).summary().artists().getFirst().lastActivityAt()).isEqualTo(now);
         verify(follows, times(1)).savedIds(actor, List.of(artist.getId()));
     }
 

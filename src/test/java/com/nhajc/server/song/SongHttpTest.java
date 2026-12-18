@@ -6,39 +6,41 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.nhajc.server.common.http.HttpTestSupport;
-import java.util.*;
+import com.nhajc.server.song.dto.SongUploadResponse;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 class SongHttpTest extends HttpTestSupport {
     @Test
-    void acceptsJsonMetadataWithRequiredFlacFile() throws Exception {
+    void stagesTheFlacFileAndReturnsDraftDetails() throws Exception {
+        UUID releaseId = UUID.randomUUID();
         UUID id = UUID.randomUUID();
-        when(songs.upload(any(), any(), any())).thenReturn(id);
+        var expiresAt = Instant.parse("2026-12-15T00:00:00Z");
         var file = new MockMultipartFile("file", "song.flac", "audio/flac", new byte[] {1, 2});
+        when(uploads.upload(any(), eq(releaseId), eq(file))).thenReturn(new SongUploadResponse(id, 1, expiresAt));
         mvc.perform(
-                        multipart("/api/v1/admin/releases/" + UUID.randomUUID() + "/songs")
-                                .file(data("{\"trackNumber\":1,\"title\":\" Song \"}"))
+                        multipart("/api/v1/admin/releases/" + releaseId + "/song-uploads")
                                 .file(file)
                                 .header("Authorization", "Bearer " + token("ADMIN")))
-                .andExpect(status().isCreated());
-        verify(songs).upload(any(), argThat(r -> r.trackNumber() == 1 && r.title().equals("Song")), eq(file));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.durationSeconds").value(1))
+                .andExpect(jsonPath("$.expiresAt").exists());
     }
 
     @Test
-    void rejectsInvalidMetadataAndMissingFile() throws Exception {
-        String path = "/api/v1/admin/releases/" + UUID.randomUUID() + "/songs";
+    void stagingRejectsMetadataAndMissingFile() throws Exception {
+        String path = "/api/v1/admin/releases/" + UUID.randomUUID() + "/song-uploads";
         mvc.perform(
                         multipart(path)
-                                .file(data("{\"trackNumber\":0,\"title\":\"Song\"}"))
+                                .file(data("{\"title\":\"Song\"}"))
                                 .file(new MockMultipartFile("file", new byte[] {1}))
                                 .header("Authorization", "Bearer " + token("ADMIN")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(
-                        multipart(path)
-                                .file(data("{\"trackNumber\":1,\"title\":\"Song\"}"))
-                                .header("Authorization", "Bearer " + token("ADMIN")))
+        mvc.perform(multipart(path).header("Authorization", "Bearer " + token("ADMIN")))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(songs);
+        verifyNoInteractions(uploads);
     }
 }

@@ -1,10 +1,10 @@
 package com.nhajc.server.song.service.impl;
 
-import com.nhajc.server.common.exception.DatabaseConflicts;
+import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.audio.*;
-import com.nhajc.server.song.dto.UploadSongRequest;
-import com.nhajc.server.song.entity.Song;
+import com.nhajc.server.song.entity.PlaySourceType;
+import com.nhajc.server.song.repository.PlayHistoryRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.song.service.SongService;
 import com.nhajc.server.storage.ImageStorage;
@@ -15,20 +15,25 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SongServiceImpl implements SongService {
     private static final Logger log = LoggerFactory.getLogger(SongServiceImpl.class);
-    private static final long MAX_BYTES = 200L * 1024 * 1024;
+    private static final long MAX_BYTES = DataSize.ofMegabytes(200).toBytes();
+    private static final MediaType AUDIO_FLAC = new MediaType("audio", "flac");
+    private static final MediaType AUDIO_MP4 = new MediaType("audio", "mp4");
     private final Semaphore slots = new Semaphore(2);
     private final SongRepository songs;
     private final ReleaseRepository releases;
@@ -37,6 +42,8 @@ public class SongServiceImpl implements SongService {
     private final ObjectStorageService storage;
     private final ObjectStorageCleanup cleanup;
     private final TransactionTemplate transaction;
+    private final PlayHistoryRepository history;
+    private final UserAccess users;
 
     public SongServiceImpl(
             SongRepository songs,
@@ -45,7 +52,11 @@ public class SongServiceImpl implements SongService {
             ImageStorage images,
             ObjectStorageService storage,
             ObjectStorageCleanup cleanup,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            PlayHistoryRepository history,
+            UserAccess users) {
+        this.history = history;
+        this.users = users;
         this.songs = songs;
         this.releases = releases;
         this.encoder = encoder;
@@ -55,44 +66,9 @@ public class SongServiceImpl implements SongService {
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
-    @Override
-    public UUID upload(UUID releaseId, UploadSongRequest request, MultipartFile file) {
-        Integer trackNumber = request.trackNumber();
-        if (trackNumber == null || trackNumber < 1)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A positive track number is required.");
-        if (songs.existsByRelease_IdAndTrackNumber(releaseId, trackNumber)) throw duplicateTrack();
-        return prepare(
-                releaseId,
-                file,
-                prepared -> {
-                    transaction.executeWithoutResult(status -> {
-                        var release =
-                                releases.findByIdForUpdate(releaseId)
-                                        .orElseThrow(() ->
-                                                new ResponseStatusException(
-                                                        HttpStatus.NOT_FOUND, "Release not found."));
-                        if (songs.existsByRelease_IdAndTrackNumber(releaseId, trackNumber)) throw duplicateTrack();
-                        songs.saveAndFlush(
-                                new Song(
-                                        prepared.id(),
-                                        request.title(),
-                                        prepared.durationSeconds(),
-                                        trackNumber,
-                                        release,
-                                        prepared.keys()));
-                        if (prepared.coverKey() != null
-                                && releases.setCoverIfAbsent(releaseId, prepared.coverKey()) == 1)
-                            cleanup.completeUpload(prepared.coverKey());
-                        prepared.keys().values().forEach(cleanup::completeUpload);
-                    });
-                    return prepared.id();
-                });
-    }
-
     public record PreparedSong(UUID id, int durationSeconds, Map<String, String> keys, String coverKey) {}
 
-    /** Shared processing capacity for both direct publication and staged uploads. */
-    public UUID prepare(UUID releaseId, MultipartFile file, java.util.function.Function<PreparedSong, UUID> persist) {
+    public <T> T prepare(UUID releaseId, MultipartFile file, Function<PreparedSong, T> persist) {
         if (!slots.tryAcquire())
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS, "At most two song uploads can be processed at once.");
@@ -131,16 +107,15 @@ public class SongServiceImpl implements SongService {
             Map<String, String> keys = new LinkedHashMap<>();
             for (var entry : files.entrySet()) {
                 String quality = entry.getKey();
-                String key = "audio/songs/" + songId + "/" + quality + (quality.equals("lossless") ? ".flac" : ".m4a");
+                boolean lossless = quality.equals("lossless");
+                String key = "audio/songs/" + songId + "/" + quality + (lossless ? ".flac" : ".m4a");
                 // Independent reservations survive failed uploads, DB rollbacks and crashes.
                 cleanup.reserveUpload(key, Duration.ofHours(2));
-                storage.upload(key, entry.getValue(), quality.equals("lossless") ? "audio/flac" : "audio/mp4");
+                storage.upload(key, new FileSystemResource(entry.getValue()), lossless ? AUDIO_FLAC : AUDIO_MP4);
                 keys.put(quality, key);
             }
             String coverKey = images.upload("covers/releases/" + releaseId + "/cover", cover, Duration.ofHours(2));
             return persist.apply(new PreparedSong(songId, metadata.durationSeconds(), Map.copyOf(keys), coverKey));
-        } catch (DataIntegrityViolationException exception) {
-            throw DatabaseConflicts.translate(exception, "Track number already exists in this release.");
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE, "Unable to read or process audio upload.", exception);
@@ -157,17 +132,21 @@ public class SongServiceImpl implements SongService {
     }
 
     @Override
-    public String audioUrl(UUID id, String quality) {
+    public String audioUrl(UUID actor, UUID id, String quality, PlaySourceType sourceType, UUID sourceId) {
+        if ((sourceType == null) != (sourceId == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide both sourceType and sourceId.");
+        }
+        users.require(actor);
         if (!Set.of("low", "medium", "high", "lossless").contains(quality)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid audio quality.");
         }
-        return storage.getPresignedUrl(
-                songs.findAudioKey(id, quality)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song audio not found.")));
-    }
-
-    private static ResponseStatusException duplicateTrack() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Track number already exists in this release.");
+        String url =
+                storage.getPresignedUrl(
+                        songs.findAudioKey(id, quality)
+                                .orElseThrow(() ->
+                                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Song audio not found.")));
+        transaction.executeWithoutResult(status -> history.record(actor, id, sourceType, sourceId));
+        return url;
     }
 
     private static ResponseStatusException tooLarge() {

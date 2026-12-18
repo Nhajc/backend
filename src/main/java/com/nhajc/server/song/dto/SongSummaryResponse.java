@@ -11,15 +11,7 @@ public record SongSummaryResponse(
         int durationSeconds,
         int trackNumber,
         List<ArtistSummaryResponse> artists,
-        Instant favoritedAt,
-        String description) {
-    public SongSummaryResponse(
-            UUID id,
-            String title,
-            int durationSeconds,
-            int trackNumber,
-            List<ArtistSummaryResponse> artists,
-            Instant favoritedAt) {
-        this(id, title, durationSeconds, trackNumber, artists, favoritedAt, null);
-    }
-}
+        Instant lastActivityAt,
+        String description,
+        Instant updatedAt,
+        Instant favoritedAt) {}

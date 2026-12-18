@@ -1,5 +1,6 @@
 package com.nhajc.server.admin.service;
 
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import jakarta.persistence.EntityManager;
@@ -19,7 +20,14 @@ public class ReleaseSongOrderService {
     private final SongRepository songs;
     private final EntityManager entities;
 
-    public ReleaseSongOrderService(ReleaseRepository releases, SongRepository songs, EntityManager entities) {
+    private final MediaTimestampRepository timestamps;
+
+    public ReleaseSongOrderService(
+            ReleaseRepository releases,
+            SongRepository songs,
+            EntityManager entities,
+            MediaTimestampRepository timestamps) {
+        this.timestamps = timestamps;
         this.releases = releases;
         this.songs = songs;
         this.entities = entities;
@@ -42,9 +50,17 @@ public class ReleaseSongOrderService {
         }
         if (songIds.isEmpty()) return;
         entities.createNativeQuery("SET CONSTRAINTS songs_release_id_track_number_key DEFERRED").executeUpdate();
+        var changed = new java.util.ArrayList<UUID>();
         for (int index = 0; index < songIds.size(); index++) {
-            byId.get(songIds.get(index)).setTrackNumber(index + 1);
+            var song = byId.get(songIds.get(index));
+            if (song.getTrackNumber() == index + 1) continue;
+            song.setTrackNumber(index + 1);
+            changed.add(song.getId());
         }
+        if (changed.isEmpty()) return;
         entities.flush();
+        timestamps.songs(changed);
+        timestamps.releases(List.of(releaseId));
+        timestamps.playlists(timestamps.playlistsWithSongs(changed));
     }
 }

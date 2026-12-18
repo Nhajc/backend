@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.nio.file.*;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,7 +23,7 @@ class ImageStorageTest {
         var decoded = ImageIO.read(new ByteArrayInputStream(image.bytes()));
         assertThat(decoded.getWidth()).isEqualTo(600);
         assertThat(decoded.getHeight()).isEqualTo(300);
-        assertThat(image.contentType()).isEqualTo("image/png");
+        assertThat(image.contentType()).isEqualTo(MediaType.IMAGE_PNG);
     }
 
     @Test

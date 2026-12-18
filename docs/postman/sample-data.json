@@ -1,5 +1,5 @@
 {
-  "description": "Request examples for every collection request. Use response IDs in environment variables. Multipart has JSON data and optional image or required FLAC file.",
+  "description": "Request examples for every collection request. Use response IDs in environment variables. Multipart metadata uses JSON data with an optional image file. Staging audio sends only the FLAC file.",
   "requests": [
     {
       "name": "Register",
@@ -253,7 +253,7 @@
     {
       "name": "List genres as admin",
       "method": "GET",
-      "url": "{{baseUrl}}/api/v1/genres?page={{genrePage}}&size={{genreSize}}"
+      "url": "{{baseUrl}}/api/v1/search/genres?page={{genrePage}}&size={{genreSize}}"
     },
     {
       "name": "Create artist",
@@ -300,18 +300,12 @@
       }
     },
     {
-      "name": "Upload FLAC song",
+      "name": "Stage FLAC draft",
       "method": "POST",
-      "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/songs",
+      "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/song-uploads",
       "body": {
         "mode": "formdata",
         "formdata": [
-          {
-            "key": "data",
-            "type": "text",
-            "value": "{\n  \"trackNumber\": \"{{trackNumber}}\",\n  \"title\": \"{{songTitle}}\"\n}",
-            "contentType": "application/json"
-          },
           {
             "key": "file",
             "type": "file",
@@ -319,6 +313,20 @@
             "description": "Required FLAC file."
           }
         ]
+      }
+    },
+    {
+      "name": "Publish FLAC draft",
+      "method": "PUT",
+      "url": "{{baseUrl}}/api/v1/admin/releases/{{releaseId}}/song-uploads",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"songs\": [\n    {\n      \"id\": \"{{uploadId}}\",\n      \"title\": \"{{songTitle}}\",\n      \"description\": null,\n      \"artistIds\": [\n        \"{{artistId}}\"\n      ]\n    }\n  ],\n  \"songIds\": [\n    \"{{uploadId}}\"\n  ]\n}",
+        "options": {
+          "raw": {
+            "language": "json"
+          }
+        }
       }
     },
     {
@@ -393,17 +401,17 @@
     {
       "name": "Get release with songs",
       "method": "GET",
-      "url": "{{baseUrl}}/api/v1/releases/{{releaseId}}?page={{page}}&size={{size}}"
+      "url": "{{baseUrl}}/api/v1/releases/{{releaseId}}"
     },
     {
       "name": "Get artist with releases",
       "method": "GET",
-      "url": "{{baseUrl}}/api/v1/artists/{{artistId}}?page={{page}}&size={{size}}"
+      "url": "{{baseUrl}}/api/v1/artists/{{artistId}}"
     },
     {
       "name": "List genres",
       "method": "GET",
-      "url": "{{baseUrl}}/api/v1/genres?page={{page}}&size={{size}}"
+      "url": "{{baseUrl}}/api/v1/search/genres?page={{page}}&size={{size}}"
     },
     {
       "name": "Search all",
@@ -468,7 +476,7 @@
           {
             "key": "data",
             "type": "text",
-            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": []\n}",
+            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
             "contentType": "application/json"
           },
           {
@@ -494,7 +502,7 @@
     {
       "name": "Get playlist with songs",
       "method": "GET",
-      "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}?page={{page}}&size={{size}}"
+      "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}"
     },
     {
       "name": "Replace songs (edit mode Save)",
@@ -506,10 +514,19 @@
           {
             "key": "data",
             "type": "text",
-            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [\n    \"{{songId}}\"\n  ]\n}",
+            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [\n    \"{{songId}}\"\n  ],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
             "contentType": "application/json"
           }
         ]
+      }
+    },
+    {
+      "name": "Sync library",
+      "method": "POST",
+      "url": "{{baseUrl}}/api/v1/library/sync",
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"releases\": {},\n  \"playlists\": {},\n  \"artists\": {},\n  \"favoritedSongs\": {},\n  \"downloadedSongs\": {}\n}"
       }
     },
     {
@@ -533,31 +550,6 @@
       "url": "{{baseUrl}}/api/v1/library/songs/{{songId}}"
     },
     {
-      "name": "List mixed library",
-      "method": "GET",
-      "url": "{{baseUrl}}/api/v1/library?page={{page}}&size={{size}}"
-    },
-    {
-      "name": "List saved releases",
-      "method": "GET",
-      "url": "{{baseUrl}}/api/v1/library/releases?page={{page}}&size={{size}}"
-    },
-    {
-      "name": "List saved playlists",
-      "method": "GET",
-      "url": "{{baseUrl}}/api/v1/library/playlists?page={{page}}&size={{size}}"
-    },
-    {
-      "name": "List followed artists",
-      "method": "GET",
-      "url": "{{baseUrl}}/api/v1/library/artists?page={{page}}&size={{size}}"
-    },
-    {
-      "name": "List favorite songs",
-      "method": "GET",
-      "url": "{{baseUrl}}/api/v1/library/songs?page={{page}}&size={{size}}"
-    },
-    {
       "name": "Unsave release",
       "method": "DELETE",
       "url": "{{baseUrl}}/api/v1/library/releases/{{releaseId}}"
@@ -571,11 +563,6 @@
       "name": "Unfavorite song",
       "method": "DELETE",
       "url": "{{baseUrl}}/api/v1/library/songs/{{songId}}"
-    },
-    {
-      "name": "Unsave own playlist - 400",
-      "method": "DELETE",
-      "url": "{{baseUrl}}/api/v1/library/playlists/{{playlistId}}"
     },
     {
       "name": "Create comment",
@@ -644,7 +631,7 @@
           {
             "key": "data",
             "type": "text",
-            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": []\n}",
+            "value": "{\n  \"title\": \"Playlist Demo Public\",\n  \"isPrivate\": false,\n  \"songIds\": [],\n  \"updatedAt\": \"{{playlistUpdatedAt}}\"\n}",
             "contentType": "application/json"
           }
         ]
@@ -653,7 +640,7 @@
     {
       "name": "Delete test playlist",
       "method": "DELETE",
-      "url": "{{baseUrl}}/api/v1/playlists/{{playlistId}}"
+      "url": "{{baseUrl}}/api/v1/library/playlists/{{playlistId}}"
     },
     {
       "name": "Deleted playlist - 404",

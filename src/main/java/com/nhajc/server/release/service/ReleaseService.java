@@ -9,4 +9,8 @@ public interface ReleaseService {
     UUID create(ReleaseRequest request, MultipartFile file);
 
     ReleaseResponse get(UUID actor, UUID id);
+
+    void update(UUID actor, UUID id, ReleaseRequest request, MultipartFile file);
+
+    void delete(UUID actor, UUID id);
 }

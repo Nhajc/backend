@@ -5,7 +5,7 @@ import jakarta.validation.constraints.*;
 import java.util.List;
 import java.util.UUID;
 
-public record SaveUploadedSongsRequest(
+public record SongUploadsRequest(
         @NotEmpty List<@NotNull @Valid SongDetails> songs, @NotNull List<@NotNull UUID> songIds) {
     public record SongDetails(
             @NotNull UUID id,

@@ -28,6 +28,18 @@ public interface LibraryEntryRepository<T extends LibraryEntry> extends JpaRepos
         return result;
     }
 
+    @Query("select e.id.itemId, e.createdAt from #{#entityName} e where e.id.userId = :user and e.id.itemId in :ids")
+    List<Object[]> creationTimes(@Param("user") UUID user, @Param("ids") Collection<UUID> ids);
+
+    default Map<UUID, Instant> createdIds(UUID user, Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var result = new HashMap<UUID, Instant>();
+        for (Object[] row : creationTimes(user, ids)) {
+            result.put((UUID) row[0], (Instant) row[1]);
+        }
+        return result;
+    }
+
     @Modifying(flushAutomatically = true)
     @Query(
             """

@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface StorageCleanupRepository extends JpaRepository<StorageCleanupJob, String> {
     @Modifying(flushAutomatically = true)
+    @Query("update StorageCleanupJob c set c.deleteAfter = :now where c.objectKey = :key and c.claimed = false")
+    int expedite(@Param("key") String key, @Param("now") Instant now);
+
+    @Modifying(flushAutomatically = true)
     @Query("delete from StorageCleanupJob c where c.objectKey = :key and c.claimed = false")
     int completeUpload(@Param("key") String key);
 

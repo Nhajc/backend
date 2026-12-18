@@ -4,11 +4,20 @@ import com.nhajc.server.artist.entity.Artist;
 import com.nhajc.server.common.entity.UuidEntity;
 import com.nhajc.server.release.entity.Release;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.*;
 
 @Entity
 @Table(name = "songs", uniqueConstraints = @UniqueConstraint(columnNames = {"release_id", "track_number"}))
 public class Song extends UuidEntity {
+
+    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    private Instant updatedAt;
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     @Column(nullable = false, columnDefinition = "text")
     private String title;
 
@@ -50,6 +59,15 @@ public class Song extends UuidEntity {
 
     public String getTitle() {
         return title;
+    }
+
+    public void clearArtistCredits() {
+        artists.clear();
+    }
+
+    public void updateMetadata(String title, String description, List<Artist> artists) {
+        this.title = title;
+        setDetails(description, artists);
     }
 
     public String getDescription() {

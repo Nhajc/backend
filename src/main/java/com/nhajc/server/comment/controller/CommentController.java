@@ -2,7 +2,7 @@ package com.nhajc.server.comment.controller;
 
 import com.nhajc.server.comment.dto.*;
 import com.nhajc.server.comment.service.CommentService;
-import com.nhajc.server.common.dto.PageResponse;
+import com.nhajc.server.common.dto.SliceResponse;
 import com.nhajc.server.common.pagination.PageRequests;
 import com.nhajc.server.common.security.Actors;
 import jakarta.validation.Valid;
@@ -23,21 +23,21 @@ public class CommentController {
     }
 
     @GetMapping("/songs/{id}/comments")
-    public PageResponse<CommentResponse> list(
+    public SliceResponse<CommentResponse> list(
             @PathVariable UUID id,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_COMMENT_SIZE) int size,
             @AuthenticationPrincipal Jwt jwt) {
-        return comments.list(Actors.id(jwt), id, PageRequests.of(page, size));
+        return SliceResponse.from(comments.list(Actors.id(jwt), id, PageRequests.of(page, size)));
     }
 
     @GetMapping("/comments/{id}/replies")
-    public PageResponse<CommentResponse> replies(
+    public SliceResponse<CommentResponse> replies(
             @PathVariable UUID id,
             @RequestParam(defaultValue = PageRequests.DEFAULT_PAGE) int page,
             @RequestParam(defaultValue = PageRequests.DEFAULT_COMMENT_SIZE) int size,
             @AuthenticationPrincipal Jwt jwt) {
-        return comments.replies(Actors.id(jwt), id, PageRequests.of(page, size));
+        return SliceResponse.from(comments.replies(Actors.id(jwt), id, PageRequests.of(page, size)));
     }
 
     @PostMapping("/songs/{id}/comments")

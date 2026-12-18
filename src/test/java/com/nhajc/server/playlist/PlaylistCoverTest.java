@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.nhajc.server.common.RecordingTransactions;
+import com.nhajc.server.common.repository.MediaTimestampRepository;
 import com.nhajc.server.common.service.*;
 import com.nhajc.server.library.repository.SavedPlaylistRepository;
 import com.nhajc.server.playlist.dto.PlaylistRequest;
@@ -15,11 +16,16 @@ import com.nhajc.server.song.entity.Song;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.storage.*;
 import com.nhajc.server.user.entity.User;
+import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
 
 class PlaylistCoverTest {
+    final Instant previous = Instant.parse("2026-01-01T00:00:00Z");
     final UUID actor = UUID.randomUUID(), id = UUID.randomUUID();
     final PlaylistRepository playlists = mock(PlaylistRepository.class);
     final PlaylistSongRepository entries = mock(PlaylistSongRepository.class);
@@ -38,7 +44,8 @@ class PlaylistCoverTest {
                     mock(MediaViews.class),
                     images,
                     cleanup,
-                    new RecordingTransactions());
+                    new RecordingTransactions(),
+                    mock(MediaTimestampRepository.class));
 
     Playlist owner() {
         return playlist(actor, false);
@@ -49,6 +56,7 @@ class PlaylistCoverTest {
         when(user.getId()).thenReturn(ownerId);
         var playlist = new Playlist(id, "Old", isPrivate, user);
         playlist.setCoverObjectKey("old.png");
+        ReflectionTestUtils.setField(playlist, "updatedAt", previous);
         when(playlists.findById(id)).thenReturn(Optional.of(playlist));
         when(playlists.findLockedById(id)).thenReturn(Optional.of(playlist));
         return playlist;
@@ -62,7 +70,7 @@ class PlaylistCoverTest {
                     assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
                     return null;
                 });
-        service.update(actor, id, new PlaylistRequest("New", false, List.of()), null);
+        service.update(actor, id, new PlaylistRequest("New", false, List.of(), previous), null);
         assertThat(playlist.getCoverObjectKey()).isEqualTo("old.png");
         assertThat(playlist.getTitle()).isEqualTo("New");
         verify(cleanup, never()).enqueue(any());
@@ -73,7 +81,8 @@ class PlaylistCoverTest {
     @Test
     void putChecksOwnerBeforeUploadingCover() {
         playlist(UUID.randomUUID(), false);
-        assertThatThrownBy(() -> service.update(actor, id, new PlaylistRequest("New", false, List.of()), null))
+        assertThatThrownBy(
+                        () -> service.update(actor, id, new PlaylistRequest("New", false, List.of(), previous), null))
                 .hasMessageContaining("Only the playlist owner");
         verifyNoInteractions(images);
     }
@@ -81,7 +90,7 @@ class PlaylistCoverTest {
     @Test
     void makingPrivateRemovesOtherUsersSavedRows() {
         owner();
-        service.update(actor, id, new PlaylistRequest("New", true, List.of()), null);
+        service.update(actor, id, new PlaylistRequest("New", true, List.of(), previous), null);
         verify(saved).deleteOthers(id, actor);
     }
 
@@ -100,7 +109,7 @@ class PlaylistCoverTest {
                         })
                 .when(cleanup)
                 .completeUpload("new.png");
-        service.update(actor, id, new PlaylistRequest("New", true, List.of()), null);
+        service.update(actor, id, new PlaylistRequest("New", true, List.of(), previous), null);
         assertThat(playlist.getCoverObjectKey()).isEqualTo("new.png");
         verify(cleanup).enqueue("old.png");
     }
@@ -113,7 +122,8 @@ class PlaylistCoverTest {
         var second = mock(Song.class);
         when(second.getId()).thenReturn(UUID.randomUUID());
         when(songs.findAllById(List.of(second.getId(), first.getId()))).thenReturn(List.of(first, second));
-        service.update(actor, id, new PlaylistRequest("New", false, List.of(second.getId(), first.getId())), null);
+        service.update(
+                actor, id, new PlaylistRequest("New", false, List.of(second.getId(), first.getId()), previous), null);
         var order = inOrder(entries);
         order.verify(entries).deleteByPlaylist(id);
         order.verify(entries).save(argThat(e -> e.getSong() == second && e.getPosition() == 0));
@@ -124,8 +134,9 @@ class PlaylistCoverTest {
     void putRejectsRepeatedSongsBeforeUploading() {
         owner();
         UUID song = UUID.randomUUID();
-        assertThatThrownBy(
-                        () -> service.update(actor, id, new PlaylistRequest("New", false, List.of(song, song)), null))
+        assertThatThrownBy(() ->
+                        service.update(
+                                actor, id, new PlaylistRequest("New", false, List.of(song, song), previous), null))
                 .hasMessageContaining("must not be repeated");
         verifyNoInteractions(images);
     }
@@ -133,10 +144,18 @@ class PlaylistCoverTest {
     @Test
     void putRejectsUnknownSongs() {
         owner();
-        UUID song = UUID.randomUUID();
-        when(songs.findAllById(List.of(song))).thenReturn(List.of());
-        assertThatThrownBy(() -> service.update(actor, id, new PlaylistRequest("New", false, List.of(song)), null))
-                .hasMessageContaining("Song not found");
+        UUID firstMissing = UUID.randomUUID(), secondMissing = UUID.randomUUID();
+        var existing = mock(Song.class);
+        when(existing.getId()).thenReturn(UUID.randomUUID());
+        var songIds = List.of(firstMissing, existing.getId(), secondMissing);
+        when(songs.findAllById(songIds)).thenReturn(List.of(existing));
+        var error =
+                catchThrowableOfType(
+                        ResponseStatusException.class,
+                        () -> service.update(actor, id, new PlaylistRequest("New", false, songIds, previous), null));
+        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(error.getBody().getDetail()).isEqualTo("Song not found.");
+        assertThat(error.getBody().getProperties()).containsEntry("songIds", List.of(firstMissing, secondMissing));
         verify(entries, never()).deleteByPlaylist(any());
     }
 }
