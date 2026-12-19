@@ -4,7 +4,7 @@ import com.nhajc.server.common.service.UserAccess;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.audio.*;
 import com.nhajc.server.song.entity.PlaySourceType;
-import com.nhajc.server.song.repository.PlayHistoryRepository;
+import com.nhajc.server.song.repository.PlaybackActivityRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.song.service.SongService;
 import com.nhajc.server.storage.ImageStorage;
@@ -42,7 +42,7 @@ public class SongServiceImpl implements SongService {
     private final ObjectStorageService storage;
     private final ObjectStorageCleanup cleanup;
     private final TransactionTemplate transaction;
-    private final PlayHistoryRepository history;
+    private final PlaybackActivityRepository playbackActivity;
     private final UserAccess users;
 
     public SongServiceImpl(
@@ -53,9 +53,9 @@ public class SongServiceImpl implements SongService {
             ObjectStorageService storage,
             ObjectStorageCleanup cleanup,
             PlatformTransactionManager transactionManager,
-            PlayHistoryRepository history,
+            PlaybackActivityRepository playbackActivity,
             UserAccess users) {
-        this.history = history;
+        this.playbackActivity = playbackActivity;
         this.users = users;
         this.songs = songs;
         this.releases = releases;
@@ -145,7 +145,7 @@ public class SongServiceImpl implements SongService {
                         songs.findAudioKey(id, quality)
                                 .orElseThrow(() ->
                                         new ResponseStatusException(HttpStatus.NOT_FOUND, "Song audio not found.")));
-        transaction.executeWithoutResult(status -> history.record(actor, id, sourceType, sourceId));
+        transaction.executeWithoutResult(status -> playbackActivity.updateRecent(actor, id, sourceType, sourceId));
         return url;
     }
 

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.nhajc.server.common.MediaFixtures;
 import com.nhajc.server.release.repository.ReleaseRepository;
 import com.nhajc.server.song.audio.AudioEncoder;
+import com.nhajc.server.song.repository.PlaybackActivityRepository;
 import com.nhajc.server.song.repository.SongRepository;
 import com.nhajc.server.song.service.impl.SongServiceImpl;
 import com.nhajc.server.storage.*;
@@ -49,7 +50,7 @@ class SongUploadTest {
                         storage,
                         cleanup,
                         manager,
-                        mock(com.nhajc.server.song.repository.PlayHistoryRepository.class),
+                        mock(PlaybackActivityRepository.class),
                         mock(com.nhajc.server.common.service.UserAccess.class));
         when(releases.existsById(releaseId)).thenReturn(true);
         when(encoder.encode(any(), any(), any()))
