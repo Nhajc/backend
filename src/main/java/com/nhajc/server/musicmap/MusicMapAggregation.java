@@ -5,7 +5,6 @@ import static com.nhajc.server.musicmap.MusicMapEntities.*;
 import jakarta.persistence.EntityManager;
 import java.time.*;
 import java.util.*;
-import java.util.stream.Collectors;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,11 +25,13 @@ public class MusicMapAggregation {
     private static final String ELIGIBLE =
             """
             WITH numbered AS (
-              SELECT e.*,row_number() OVER(
-                PARTITION BY e.user_id,e.song_id,(e.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+              SELECT e.*,p.user_id,f.region_code,row_number() OVER(
+                PARTITION BY p.user_id,e.song_id,(e.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
                 ORDER BY e.started_at,e.id) AS play_number
-              FROM music_listening_events e
-              JOIN music_map_consents c ON c.user_id=e.user_id AND c.enabled AND c.epoch=e.epoch
+              FROM music_map_listening_events e
+              JOIN music_map_region_confirmations f ON f.id=e.confirmation_id
+              JOIN music_map_consent_periods p ON p.id=f.consent_period_id
+              JOIN music_map_consents c ON c.user_id=p.user_id AND c.enabled AND c.consent_period_id=p.id
               JOIN songs s ON s.id=e.song_id
               WHERE e.started_at>=:capFrom AND e.started_at<:asOf
             ), eligible AS (SELECT * FROM numbered WHERE play_number<=3 AND started_at>=:fromTime)
@@ -51,6 +52,10 @@ public class MusicMapAggregation {
                 .executeUpdate();
         em.createQuery("delete from MusicSnapshot s where s.asOf<:cutoff")
                 .setParameter("cutoff", now.minus(Duration.ofDays(2)))
+                .executeUpdate();
+        em.createQuery(
+                        "delete from MusicConsentPeriod p where p.id not in (select c.epoch from MusicConsent c) "
+                                + "and p.id not in (select f.consentPeriod.id from MusicConfirmation f)")
                 .executeUpdate();
         var snapshot = new Snapshot();
         snapshot.id = UUID.randomUUID();
@@ -109,12 +114,13 @@ public class MusicMapAggregation {
             codes.add("VN");
             for (var code : codes) {
                 var group = new RankGroup();
-                group.id = snapshot.id + ":" + days + ":" + code;
+                group.id = UUID.randomUUID();
                 group.snapshotId = snapshot.id;
                 group.regionCode = code;
                 group.period = days;
                 group.listeners = counts.getOrDefault(code, 0L);
-                group.topIds =
+                em.persist(group);
+                var ordered =
                         stats.getOrDefault(code, List.of()).stream()
                                 .sorted(
                                         Comparator.comparingLong(Stat::users)
@@ -123,9 +129,15 @@ public class MusicMapAggregation {
                                                 .thenComparing(Comparator.comparingDouble(Stat::latest).reversed())
                                                 .thenComparing(Stat::id))
                                 .limit(20)
-                                .map(s -> s.id().toString())
-                                .collect(Collectors.joining(","));
-                em.persist(group);
+                                .toList();
+                for (int i = 0; i < ordered.size(); i++) {
+                    var entry = new RankingSong();
+                    entry.id = UUID.randomUUID();
+                    entry.rankingId = group.id;
+                    entry.songId = ordered.get(i).id();
+                    entry.position = i + 1;
+                    em.persist(entry);
+                }
             }
         }
         return snapshot.id;

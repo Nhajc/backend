@@ -67,13 +67,14 @@ public final class MusicMapDtos {
 
     public record PreferenceRequest(@NotNull Boolean enabled, @Pattern(regexp = "[0-9]{2}") String regionCode) {}
 
+    // Older clients may still send elapsedMs; starts no longer require a duration threshold.
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record ListenInput(
             @NotNull UUID id,
             @NotNull UUID songId,
             @NotNull UUID confirmationId,
             @NotNull UUID epoch,
-            @NotNull Instant startedAt,
-            @Positive long elapsedMs) {}
+            @NotNull Instant startedAt) {}
 
     public record ListenBatch(@NotNull @Size(min = 1, max = 50) List<@NotNull @Valid ListenInput> events) {}
 
