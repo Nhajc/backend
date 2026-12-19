@@ -42,10 +42,6 @@ public class MusicMapService {
         };
     }
 
-    public static long thresholdMillis(int durationSeconds) {
-        return Math.min(30_000L, (durationSeconds * 1000L + 1) / 2);
-    }
-
     static int intensity(long listeners) {
         return listeners < 5 ? 0 : listeners < 20 ? 1 : listeners < 100 ? 2 : listeners < 500 ? 3 : 4;
     }
@@ -62,6 +58,14 @@ public class MusicMapService {
         return new ArtistView(a.getId(), a.getName(), image(a.getAvatarObjectKey()));
     }
 
+    private UUID newConsentPeriod(UUID actor) {
+        var period = new ConsentPeriod();
+        period.id = UUID.randomUUID();
+        period.userId = actor;
+        em.persist(period);
+        return period.id;
+    }
+
     private Consent consent(UUID actor) {
         users.require(actor);
         var c = em.find(Consent.class, actor, LockModeType.PESSIMISTIC_WRITE);
@@ -72,7 +76,7 @@ public class MusicMapService {
             if (c == null) {
                 c = new Consent();
                 c.userId = actor;
-                c.epoch = UUID.randomUUID();
+                c.epoch = newConsentPeriod(actor);
                 c.changedAt = Instant.now();
                 em.persist(c);
                 em.flush();
@@ -89,7 +93,7 @@ public class MusicMapService {
     private Preferences preferences(Consent c) {
         var confirmations =
                 em.createQuery(
-                                "from MusicConfirmation c where c.userId=:u and c.epoch=:e order by c.confirmedAt desc,c.id desc",
+                                "from MusicConfirmation c where c.consentPeriod.userId=:u and c.consentPeriod.id=:e order by c.confirmedAt desc,c.id desc",
                                 Confirmation.class)
                         .setParameter("u", c.userId)
                         .setParameter("e", c.epoch)
@@ -112,10 +116,10 @@ public class MusicMapService {
         var now = Instant.now();
         if (!request.enabled()) {
             c.enabled = false;
-            c.epoch = UUID.randomUUID();
+            c.epoch = newConsentPeriod(actor);
             c.changedAt = now;
-            em.createQuery("delete from MusicEvent e where e.userId=:u").setParameter("u", actor).executeUpdate();
-            em.createQuery("delete from MusicConfirmation c where c.userId=:u")
+            // Events cascade from confirmations. Never keep a second copy of actor/region on each event.
+            em.createQuery("delete from MusicConfirmation c where c.consentPeriod.userId=:u")
                     .setParameter("u", actor)
                     .executeUpdate();
             em.createQuery("update MusicSnapshot s set s.valid=false").executeUpdate();
@@ -123,13 +127,12 @@ public class MusicMapService {
             if (request.regionCode() == null)
                 throw problem(HttpStatus.BAD_REQUEST, "Confirm the region where you are listening.");
             catalog.region(request.regionCode());
-            if (!c.enabled) c.epoch = UUID.randomUUID();
+            if (!c.enabled) c.epoch = newConsentPeriod(actor);
             c.enabled = true;
             c.changedAt = now;
             var f = new Confirmation();
             f.id = UUID.randomUUID();
-            f.userId = actor;
-            f.epoch = c.epoch;
+            f.consentPeriod = em.getReference(ConsentPeriod.class, c.epoch);
             f.regionCode = request.regionCode();
             f.confirmedAt = now;
             f.expiresAt = now.plus(Duration.ofHours(24));
@@ -150,36 +153,34 @@ public class MusicMapService {
             String rejected = null;
             var duplicate = em.find(ListenEvent.class, input.id());
             if (duplicate != null) {
-                results.add(new ListenResult(input.id(), duplicate.userId.equals(actor) ? "DUPLICATE" : "INVALID_ID"));
+                results.add(
+                        new ListenResult(
+                                input.id(),
+                                duplicate.getConfirmation().getConsentPeriod().getUserId().equals(actor)
+                                        ? "DUPLICATE"
+                                        : "INVALID_ID"));
                 continue;
             }
             var f = em.find(Confirmation.class, input.confirmationId());
             var song = em.find(Song.class, input.songId());
             if (!c.enabled || !c.epoch.equals(input.epoch())) rejected = "CONSENT_CHANGED";
-            else if (f == null || !f.userId.equals(actor) || !f.epoch.equals(c.epoch))
-                rejected = "INVALID_CONFIRMATION";
+            else if (f == null
+                    || !f.getConsentPeriod().getUserId().equals(actor)
+                    || !f.getConsentPeriod().getId().equals(c.epoch)) rejected = "INVALID_CONFIRMATION";
             else if (input.startedAt().isBefore(f.confirmedAt) || !input.startedAt().isBefore(f.expiresAt))
                 rejected = "REGION_EXPIRED";
             else if (input.startedAt().isBefore(now.minus(Duration.ofHours(72)))
-                    || input.startedAt().isAfter(now.plusSeconds(300))
-                    || input.elapsedMs() > Duration.between(input.startedAt(), now.plusSeconds(300)).toMillis())
-                rejected = "INVALID_TIME";
+                    || input.startedAt().isAfter(now.plusSeconds(300))) rejected = "INVALID_TIME";
             else if (song == null) rejected = "SONG_UNAVAILABLE";
-            else if (song.getDurationSeconds() <= 0 || input.elapsedMs() < thresholdMillis(song.getDurationSeconds()))
-                rejected = "TOO_SHORT";
             if (rejected != null) {
                 results.add(new ListenResult(input.id(), rejected));
                 continue;
             }
             var e = new ListenEvent();
             e.id = input.id();
-            e.userId = actor;
             e.songId = input.songId();
-            e.confirmationId = f.id;
-            e.epoch = c.epoch;
-            e.regionCode = f.regionCode;
+            e.confirmation = f;
             e.startedAt = input.startedAt();
-            e.elapsedMs = input.elapsedMs();
             e.receivedAt = now;
             em.persist(e);
             results.add(new ListenResult(e.id, "ACCEPTED"));
@@ -201,7 +202,16 @@ public class MusicMapService {
     }
 
     private RankGroup group(Snapshot s, String region, int period) {
-        return s == null ? null : em.find(RankGroup.class, s.id + ":" + period + ":" + region);
+        if (s == null) return null;
+        return em.createQuery(
+                        "from MusicRankGroup g where g.snapshotId=:s and g.regionCode=:r and g.period=:p",
+                        RankGroup.class)
+                .setParameter("s", s.id)
+                .setParameter("r", region)
+                .setParameter("p", period)
+                .getResultStream()
+                .findFirst()
+                .orElse(null);
     }
 
     private boolean stale(Snapshot s) {
@@ -236,9 +246,15 @@ public class MusicMapService {
         var g = group(s, code, days);
         int level = g == null ? 0 : intensity(g.listeners);
         var songs = new ArrayList<SongView>();
-        if (g != null && level > 0 && !g.topIds.isEmpty()) {
-            for (var text : g.topIds.split(",")) {
-                var song = em.find(Song.class, UUID.fromString(text));
+        if (g != null && level > 0) {
+            var entries =
+                    em.createQuery(
+                                    "from MusicRankingSong r where r.rankingId=:g order by r.position",
+                                    RankingSong.class)
+                            .setParameter("g", g.id)
+                            .getResultList();
+            for (var entry : entries) {
+                var song = em.find(Song.class, entry.songId);
                 if (song == null) continue;
                 songs.add(
                         new SongView(

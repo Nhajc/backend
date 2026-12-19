@@ -9,7 +9,7 @@ public final class MusicMapEntities {
     private MusicMapEntities() {}
 
     @Entity(name = "MusicRegion")
-    @Table(name = "music_regions")
+    @Table(name = "music_map_regions")
     public static class Region {
         @Id public String code;
         public String name;
@@ -34,6 +34,8 @@ public final class MusicMapEntities {
         public UUID userId;
 
         public boolean enabled;
+
+        @Column(name = "consent_period_id")
         public UUID epoch;
 
         @Column(name = "changed_at")
@@ -42,15 +44,33 @@ public final class MusicMapEntities {
         public Consent() {}
     }
 
-    @Entity(name = "MusicConfirmation")
-    @Table(name = "music_region_confirmations")
-    public static class Confirmation {
+    @Entity(name = "MusicConsentPeriod")
+    @Table(name = "music_map_consent_periods")
+    public static class ConsentPeriod {
         @Id public UUID id;
 
         @Column(name = "user_id")
         public UUID userId;
 
-        public UUID epoch;
+        public ConsentPeriod() {}
+
+        public UUID getId() {
+            return id;
+        }
+
+        public UUID getUserId() {
+            return userId;
+        }
+    }
+
+    @Entity(name = "MusicConfirmation")
+    @Table(name = "music_map_region_confirmations")
+    public static class Confirmation {
+        @Id public UUID id;
+
+        @ManyToOne(fetch = FetchType.LAZY, optional = false)
+        @JoinColumn(name = "consent_period_id")
+        public ConsentPeriod consentPeriod;
 
         @Column(name = "region_code")
         public String regionCode;
@@ -62,41 +82,39 @@ public final class MusicMapEntities {
         public Instant expiresAt;
 
         public Confirmation() {}
+
+        public ConsentPeriod getConsentPeriod() {
+            return consentPeriod;
+        }
     }
 
     @Entity(name = "MusicEvent")
-    @Table(name = "music_listening_events")
+    @Table(name = "music_map_listening_events")
     public static class ListenEvent {
         @Id public UUID id;
-
-        @Column(name = "user_id")
-        public UUID userId;
 
         @Column(name = "song_id")
         public UUID songId;
 
-        @Column(name = "confirmation_id")
-        public UUID confirmationId;
-
-        public UUID epoch;
-
-        @Column(name = "region_code")
-        public String regionCode;
+        @ManyToOne(fetch = FetchType.LAZY, optional = false)
+        @JoinColumn(name = "confirmation_id")
+        public Confirmation confirmation;
 
         @Column(name = "started_at")
         public Instant startedAt;
-
-        @Column(name = "elapsed_ms")
-        public long elapsedMs;
 
         @Column(name = "received_at")
         public Instant receivedAt;
 
         public ListenEvent() {}
+
+        public Confirmation getConfirmation() {
+            return confirmation;
+        }
     }
 
     @Entity(name = "MusicArtistRegion")
-    @Table(name = "music_artist_regions")
+    @Table(name = "music_map_artist_regions")
     public static class ArtistRegion {
         @Id public UUID id;
 
@@ -113,7 +131,7 @@ public final class MusicMapEntities {
     }
 
     @Entity(name = "MusicPlaylistRegion")
-    @Table(name = "music_playlist_regions")
+    @Table(name = "music_map_playlist_regions")
     public static class PlaylistRegion {
         @Id public UUID id;
 
@@ -142,9 +160,9 @@ public final class MusicMapEntities {
     }
 
     @Entity(name = "MusicRankGroup")
-    @Table(name = "music_rank_groups")
+    @Table(name = "music_map_rankings")
     public static class RankGroup {
-        @Id public String id;
+        @Id public UUID id;
 
         @Column(name = "snapshot_id")
         public UUID snapshotId;
@@ -152,12 +170,28 @@ public final class MusicMapEntities {
         @Column(name = "region_code")
         public String regionCode;
 
+        @Column(name = "period_days")
         public int period;
+
+        @Column(name = "listener_count")
         public long listeners;
 
-        @Column(name = "top_ids", columnDefinition = "text")
-        public String topIds;
-
         public RankGroup() {}
+    }
+
+    @Entity(name = "MusicRankingSong")
+    @Table(name = "music_map_ranking_songs")
+    public static class RankingSong {
+        @Id public UUID id;
+
+        @Column(name = "ranking_id")
+        public UUID rankingId;
+
+        @Column(name = "song_id")
+        public UUID songId;
+
+        public int position;
+
+        public RankingSong() {}
     }
 }
