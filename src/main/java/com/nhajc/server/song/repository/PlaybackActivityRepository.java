@@ -6,20 +6,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class PlayHistoryRepository {
+public class PlaybackActivityRepository {
     private final JdbcTemplate jdbc;
 
-    public PlayHistoryRepository(JdbcTemplate jdbc) {
+    public PlaybackActivityRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    public void record(UUID actor, UUID song, PlaySourceType sourceType, UUID sourceId) {
+    public void updateRecent(UUID actor, UUID song, PlaySourceType sourceType, UUID sourceId) {
         jdbc.update(
                 """
                 WITH play AS (
-                    INSERT INTO user_play_history (id, user_id, song_id, played_at)
-                    VALUES (?, ?, ?, clock_timestamp())
-                    RETURNING user_id, song_id, played_at
+                    SELECT CAST(? AS uuid) AS user_id, CAST(? AS uuid) AS song_id, clock_timestamp() AS played_at
                 ), favorite AS (
                     UPDATE user_favorite_songs f SET last_activity_at = play.played_at
                     FROM play WHERE f.user_id = play.user_id AND f.song_id = play.song_id
@@ -42,7 +40,6 @@ public class PlayHistoryRepository {
                     AND p.user_id = play.user_id AND p.last_activity_at < play.played_at
                     AND (NOT pl.is_private OR pl.owner_id = play.user_id)
                 """,
-                UUID.randomUUID(),
                 actor,
                 song,
                 sourceType == null ? null : sourceType.name(),

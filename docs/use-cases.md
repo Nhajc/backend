@@ -45,7 +45,7 @@
 | ArtistScreen | Open | #24 | Name, avatar, all releases (newest release date first). Followed artists can browse their cached discography offline |
 | | Follow / unfollow | #37, #38 | |
 | PlayerScreen | Play, seek | #25 | Fetch audio when it is unavailable on the device |
-| | Record playback | #25 | A successful audio redirect records history and updates Recent for favorites, followed credits and the saved source. Offline playback updates local Recent |
+| | Update Recent | #25 | A successful audio redirect updates Recent for favorites, followed credits and the saved source. Offline playback updates local Recent |
 | | Favorite / unfavorite | #39, #40 | Heart button |
 | | Lock screen cover | | The song's release cover, already in the song list |
 | | Comments (scroll down) | #44 | Newest first, 10 per page. Each shows avatar, username, reply count |
